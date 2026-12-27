@@ -68,4 +68,24 @@ assert correr(f, "Nome", BASE) and f.updates == 1
 f = Falso()  # maximizada, mas num ecra com outro tamanho: nao clica em nada
 f.medida, f.ajusta = (1600, 900), False
 assert not correr(f, "Nome", BASE) and f.foco is None and f.campos == {1: "x", 2: "y"}
+
+
+class Tapado(Falso):
+    """Outra janela tira o OBS da frente nos primeiros cliques no campo `onde`."""
+    def __init__(self, onde, vezes):
+        super().__init__()
+        self.onde, self.vezes = onde, vezes
+
+    def clicar(self, j, x, y):
+        if x == self.onde and self.vezes:
+            self.vezes -= 1
+            return False
+        return super().clicar(j, x, y)
+
+
+for onde in (1, 3):  # no titulo e no proprio Update: tenta outra vez e carrega uma so vez
+    f = Tapado(onde, 2)
+    assert correr(f, "Nome", BASE) and f.updates == 1
+f = Tapado(3, 99)  # nunca conseguiu carregar em Update: nao pode dizer que sim
+assert not correr(f, "Nome", BASE) and f.updates == 0
 print("ok")

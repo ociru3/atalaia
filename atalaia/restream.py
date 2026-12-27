@@ -52,7 +52,16 @@ class Painel:
         return self.jan.colado().replace("\r\n", "\n").strip()
 
     def actualizar(self, titulo, texto, carregar=True):
-        """Preenche o painel e carrega em Update. So carrega se os campos ficaram certos."""
+        """Preenche o painel e carrega em Update. Tenta tres vezes: outra janela pode tirar o OBS da frente."""
+        for tentativa in range(1, 4):
+            if self._actualizar_uma_vez(titulo, texto, carregar, tentativa):
+                return True
+            if tentativa < 3:
+                self.dormir(3)
+        return False
+
+    def _actualizar_uma_vez(self, titulo, texto, carregar, tentativa):
+        """So carrega em Update se os campos ficaram certos."""
         try:
             if not self.jan.trazer(self.jan.OBS):
                 raise RuntimeError("nao encontrei a janela do OBS")
@@ -72,12 +81,13 @@ class Painel:
             if ficou != texto:
                 raise RuntimeError("o campo da descricao nao ficou certo")
             if carregar:
-                self.jan.clicar(self.jan.OBS, *self.cfg["update"])
+                if not self.jan.clicar(self.jan.OBS, *self.cfg["update"]):
+                    raise RuntimeError("o OBS saiu da frente antes do Update")
                 self.dormir(self.cfg["segundos_depois_do_update"])
                 self.log("Restream: carreguei em Update.")
             else:
                 self.log("Restream: painel preenchido, sem carregar em Update.")
             return True
         except Exception as e:
-            self.log(f"Restream: painel nao actualizado ({e}).")
+            self.log(f"Restream: painel nao actualizado, tentativa {tentativa} de 3 ({e}).")
             return False

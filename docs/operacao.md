@@ -17,7 +17,7 @@
 ## Fim da live
 
 1. Muda para "Stream Ended".
-2. Preenche a descrição com os jogos e carrega em Update, o que altera o YouTube e a Twitch.
+2. Preenche a descrição com os jogos e carrega em Update, o que altera o YouTube e a Twitch. Tenta até três vezes. No ensaio, preenche mas não carrega, porque os canais são públicos.
 3. Espera que o público veja a cena de fim: o atraso do OBS mais 30 segundos. Se a ligação cair, a contagem recomeça.
 4. Pára a live.
 

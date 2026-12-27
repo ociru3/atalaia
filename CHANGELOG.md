@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.0.1 (28/12/2026)
+
+- Update do Restream: tenta três vezes quando outra janela tapa o OBS, e só regista que carregou se o clique foi mesmo feito. Na live de 27/12 o Update não chegou a ser carregado, porque o OBS estava a meio ecrã.
+- Se mesmo assim falhar no fim da live, o registo avisa que a descrição não foi publicada
+- O ensaio explica no registo que não carrega em Update
+
+No ensaio de 28/12, as duas partidas foram mostradas até ao fim, confirmado nas gravações do jogo. O Update e o fecho continuam por provar numa live.
+
 ## 1.0 (27/12/2026)
 
 Primeira versão de produção, depois de uma live de 20 partidas.

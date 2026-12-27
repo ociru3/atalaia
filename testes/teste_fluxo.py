@@ -166,6 +166,7 @@ class Mundo:
     def actualizar(self, titulo, texto, carregar=True):
         self.accoes.append("DESCRICAO" if carregar else "PREENCHER")
         self.texto = texto
+        return True
 
     # OBS
     def segundos_no_ar(self): return self.t - self.inicio_live

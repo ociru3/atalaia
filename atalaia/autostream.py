@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.0"
+VERSAO = "1.0.1"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -376,10 +376,11 @@ class Realizador:
         if self.ensaio:
             log("[ensaio] descricao, sem carregar em Update:\n" + self.descricao())
             self.painel.actualizar(self.titulo, self.descricao(), carregar=False)
-            return log("[ensaio] agora parava a live.")
+            return log("[ensaio] numa live, carregava agora em Update e so depois parava a live.")
         if self.no_ar and self.historico:
             log("Descricao:\n" + self.descricao())
-            self.painel.actualizar(self.titulo, self.descricao())
+            if not self.painel.actualizar(self.titulo, self.descricao()):
+                log("ATENCAO: a descricao com os jogos nao foi publicada. O texto esta acima, para colar a mao.")
         self.mostrar_fim()
         for _ in range(3):
             try:
