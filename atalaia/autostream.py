@@ -1,0 +1,655 @@
+"""Atalaia: stream automatico de AoE2: DE com CaptureAge e OBS. Corre no PC, sem IA e sem creditos.
+
+  python atalaia/autostream.py entrar    iniciar sessao no aoe2recs.com (uma vez)
+  python atalaia/autostream.py painel    gravar onde ficam os campos do Restream no OBS (so se for preciso)
+  python atalaia/autostream.py listar    mostrar os jogos e qual seria escolhido
+  python atalaia/autostream.py ensaio    correr tudo sem iniciar nem parar a live
+  python atalaia/autostream.py           correr a serio
+"""
+import json
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from PIL import Image
+
+import ecras
+import escolha
+import minimapa
+import nome_live
+import registo
+import restream
+
+VERSAO = "1.0"
+RAIZ = Path(__file__).resolve().parent.parent
+CONFIG = RAIZ / "config.json"
+PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
+
+
+def log(msg):
+    linha = f"{time.strftime('%H:%M:%S')}  {msg}"
+    print(linha, flush=True)
+    with open(RAIZ / "autostream.log", "a", encoding="utf-8") as f:
+        f.write(linha + "\n")
+
+
+class LiveDesligada(Exception):
+    """A live foi parada por fora (pelo utilizador ou pelo OBS)."""
+
+
+class Realizador:
+    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic):
+        self.cfg, self.recs, self.obs, self.jan, self.abrir = cfg, recs, obs, janelas, abrir
+        self.ensaio, self._dormir, self.agora = ensaio, dormir, agora
+        self.foto = self.visto = None  # ultimo ecra do jogo
+        self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
+        self.feitos = set()
+        self.falhas = {}      # endereco -> vezes que nao abriu
+        self.enderecos = {}   # id do jogo -> endereco
+        self.no_ar = self.comecou = False
+        self.painel = painel
+        self.titulo = None    # None: nao mexer no nome (live que ja estava no ar)
+        self.historico = []   # [(segundos na live, "A vs B", mapa)]
+        self.cena_presa = None  # cena que tem de ficar no ar, mesmo que o OBS mude sozinho
+        self.quedas, self.caida = 0, False  # vezes que o OBS perdeu a ligacao durante os jogos
+
+    def dormir(self, segundos):
+        """Espera; com o programa em pausa (Ctrl+Alt+P), so volta quando o retomarem."""
+        self._dormir(segundos)
+        if PARAR.exists():
+            PARAR.unlink()
+            raise KeyboardInterrupt
+        self.segurar_cena()
+        if not self.jan.em_pausa():
+            return
+        log("Em pausa: o PC e seu. Ctrl+Alt+P para retomar.")
+        while self.jan.em_pausa():
+            self._dormir(1)
+            if self.jan.segundos_sem_uso() > self.cfg["segundos_sem_uso_para_sair_da_pausa"]:
+                self.jan.retomar()
+        log("Retomado.")
+
+    def por_cena(self, nome, prender=False):
+        self.obs.cena(nome)
+        self.cena_presa = nome if prender else None
+
+    def segurar_cena(self):
+        """O "Automatic Scene Switcher" do OBS muda de cena conforme a janela da frente: repoe a que deve estar no ar."""
+        if not self.cena_presa:
+            return
+        try:
+            if self.obs.cena_actual() != self.cena_presa:
+                self.obs.cena(self.cena_presa)
+                log(f"O OBS mudou de cena sozinho; repus '{self.cena_presa}'.")
+        except Exception:
+            pass  # o OBS nao respondeu: tenta na proxima espera
+
+    def vigiar_ligacao(self):
+        """Conta as vezes que o OBS perde a ligacao ao Restream. Ele volta a ligar sozinho."""
+        if not self.no_ar:
+            return
+        try:
+            caida = self.obs.a_religar()
+        except Exception:
+            return
+        if caida and not self.caida:
+            self.quedas += 1
+            log(f"A ligacao ao Restream caiu ({self.quedas}); o OBS esta a religar.")
+        self.caida = caida
+
+    def mostrar_captureage(self):
+        """Poe o CaptureAge a frente, se nao estiver. Avisa no registo quando o Windows nao deixa."""
+        if self.jan.a_frente(self.jan.CAPTUREAGE):
+            return True
+        tapava = self.jan.programa_da_frente()
+        conseguiu = self.jan.trazer(self.jan.CAPTUREAGE)
+        log(("Trouxe o CaptureAge para a frente" if conseguiu else "Nao consegui trazer o CaptureAge para a frente")
+            + f" (estava {tapava}).")
+        return conseguiu
+
+    # --- imagem e camara
+    def mapa(self, do_ecra=False):
+        img, m = self.jan.fotografar(self.jan.CAPTUREAGE) if do_ecra else self.obs.imagem(), self.cfg["minimapa"]
+        self.ecra = img
+        w, h = img.size
+        # Amostra sem misturar pixeis: cada unidade ocupa poucos, e a cor pura e que a identifica.
+        return img.crop((int(m["x0"] * w), int(m["y0"] * h), int(m["x1"] * w), int(m["y1"] * h))).resize((307, 151), 0)
+
+    def prova(self):
+        """Relogio do jogo e minimapa numa so imagem, para o registo."""
+        img, m, r = self.ecra, self.cfg["minimapa"], self.cfg["registo"]["relogio"]
+        w, h = img.size
+        relogio, mapa = (img.crop((int(c[0] * w), int(c[1] * h), int(c[2] * w), int(c[3] * h)))
+                         for c in (r, (m["x0"], m["y0"], m["x1"], m["y1"])))
+        junta = Image.new("RGB", (mapa.width, mapa.height + relogio.height))
+        junta.paste(relogio, (0, 0))
+        junta.paste(mapa, (0, relogio.height))
+        return junta
+
+    def rajada(self):
+        """Varias imagens seguidas do minimapa, para apanhar os piscos."""
+        do_ecra = self.directo and self.jan.a_frente(self.jan.CAPTUREAGE)
+        imagens = [self.mapa(do_ecra)]
+        for _ in range(self.cfg["ataques"]["imagens"] - 1):
+            self.dormir(self.cfg["ataques"]["segundos_entre_imagens"])
+            imagens.append(self.mapa(do_ecra))
+        return imagens
+
+    def ecra_serve(self, cores):
+        """O minimapa lido do ecra mostra o mesmo que o do OBS."""
+        try:
+            if not self.jan.a_frente(self.jan.CAPTUREAGE):
+                return False
+            obs, ecra = (set(minimapa.pixeis(self.mapa(d), cores).items()) for d in (False, True))
+            return len(obs & ecra) >= 0.7 * max(len(obs), len(ecra), 1)
+        except Exception:
+            return False
+
+    def ir_para(self, ponto):
+        m = self.cfg["minimapa"]
+        return self.jan.clicar(self.jan.CAPTUREAGE, m["x0"] + ponto[0] * (m["x1"] - m["x0"]),
+                               m["y0"] + ponto[1] * (m["y1"] - m["y0"]))
+
+    # --- passos
+    def ecra_do_jogo(self):
+        """Em que ecra esta o Age of Empires, ou None se nao se conseguiu ver."""
+        if not self.jan.trazer(self.jan.JOGO):
+            return None
+        self.dormir(2)  # vem minimizado e demora a desenhar
+        try:
+            self.foto = self.jan.fotografar(self.jan.JOGO)
+            visto = ecras.estado(self.foto)
+        except Exception:
+            return None
+        if visto != self.visto:
+            self.visto = visto
+            log(f"Ecra do jogo: {visto}.")
+        return visto
+
+    def guardar_foto(self):
+        """Guarda o ultimo ecra do jogo quando algo falha, para se perceber porque. Ficam os 50 mais novos."""
+        if not self.foto:
+            return
+        try:
+            pasta = registo.PASTA / "_falhas"
+            pasta.mkdir(parents=True, exist_ok=True)
+            self.foto.convert("RGB").resize((1280, 720)).save(pasta / f"{time.strftime('%Y-%m-%d_%H%M%S')}.jpg")
+            for velha in sorted(pasta.glob("*.jpg"))[:-50]:
+                velha.unlink()
+        except OSError:
+            pass
+
+    def entrou(self):
+        """O jogo saiu do menu principal (ou ainda esta a arrancar)."""
+        if not self.jan.procurar(self.jan.JOGO):
+            return self.jan.jogo_a_correr()
+        return self.ecra_do_jogo() not in (None, ecras.MENU)
+
+    def voltar_ao_menu(self):
+        """Sai da partida anterior ate ao menu principal. Com o jogo fechado nao ha nada a fazer."""
+        visto = None
+        for vez in range(15):
+            if not self.jan.jogo_a_correr():
+                return True
+            visto = self.ecra_do_jogo()
+            if visto == ecras.MENU:
+                return True
+            if visto:
+                onde = ecras.sair(self.foto, visto)
+                if onde:
+                    self.jan.clicar(self.jan.JOGO, *onde)
+                else:
+                    self.jan.tecla(0x1B if vez % 3 == 2 else 0x79)  # F10; Esc de vez em quando, para fechar o que estorve
+            self.dormir(3)
+        self.guardar_foto()
+        log(f"Nao consegui voltar ao menu principal do jogo (ecra: {visto}).")
+        return False
+
+    def abrir_jogo(self, jogo, alvo):
+        """Abre o jogo e espera ate o CaptureAge mostrar um minimapa diferente do anterior."""
+        cores = cores_do_jogo(jogo)
+        try:
+            # Le do ecra: com "Starting soon" no ar, o OBS nao capta o CaptureAge.
+            do_ecra = bool(self.jan.procurar(self.jan.CAPTUREAGE)) and self.mostrar_captureage()
+            self.dormir(1)
+            antes = minimapa.pixeis(self.mapa(do_ecra), cores)
+        except Exception:
+            antes = {}
+        ca = self.cfg["abrir_captureage"]
+        # O link so funciona com o jogo no menu principal. Se a partida nao aparece em 10 s,
+        # actualiza a pagina e tenta outra vez; a terceira falha, passa a outro jogo.
+        for tentativa in range(1, ca["tentativas"] + 1):
+            if not self.voltar_ao_menu():
+                return False
+            if tentativa > 1:
+                self.recs.jogos(recarregar=True)
+            self.abrir(alvo)
+            aberto = time.time()
+            limite, seguidas = self.agora() + ca["segundos_ate_refresh"], 0
+            # Duas leituras seguidas fora do menu: uma so pode ser o jogo a redesenhar-se.
+            while seguidas < 2 and (seguidas or self.agora() < limite):
+                seguidas = seguidas + 1 if self.entrou() else 0
+                self.dormir(1)
+            if seguidas == 2:
+                break
+            self.guardar_foto()
+            log(f"A partida nao apareceu no Age of Empires ({tentativa}/{ca['tentativas']}).")
+        else:
+            return False
+        limite = self.agora() + 180
+        while not self.jan.procurar(self.jan.JOGO) and self.agora() < limite:
+            self.dormir(5)  # o jogo estava fechado e ainda esta a arrancar
+        # O jogo cria a gravacao quando a partida abre; sem esse sinal, espera o tempo todo.
+        limite = self.agora() + ca["segundos_depois_de_espectar"]
+        while self.agora() < limite:
+            if registo.gravacoes(self.cfg["registo"]["gravacoes"], aberto):
+                self.dormir(ca["segundos_depois_da_gravacao"])
+                break
+            self.dormir(1)
+        # Na versao Xbox nao ha botao no jogo: o CaptureAge detecta sozinho o jogo que se esta a ver.
+        if not self.jan.procurar(self.jan.CAPTUREAGE):
+            log("A abrir o CaptureAge.")
+            self.abrir(os.path.expandvars(ca["programa"]))
+        limite = self.agora() + 240
+        while self.agora() < limite:
+            do_ecra = self.mostrar_captureage()
+            self.dormir(5)
+            try:
+                actual = minimapa.pixeis(self.mapa(do_ecra), cores)
+            except Exception:
+                continue
+            unidades = sum(1 for c in actual.values() if c != minimapa.DESCONHECIDO)
+            if unidades >= 8 and minimapa.outro_jogo(antes, actual):
+                self.mostrar_captureage()
+                return True
+        return False
+
+    def acompanhar(self, jogo, endereco=""):
+        notas = registo.Registo(jogo, endereco, self.cfg)
+        try:
+            self._acompanhar(jogo, notas)
+        finally:
+            notas.fechar(self.cfg["registo"]["gravacoes"])
+
+    def _acompanhar(self, jogo, notas):
+        alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
+        cores = cores_do_jogo(jogo)
+        tensao = minimapa.Tensao(cores, **self.cfg["tensao"])
+        a = self.cfg["ataques"]
+        ataques = minimapa.Ataques(a["troca"], a["piscos_batalha"], a["tolerancia"])
+        economia = minimapa.Economia(self.cfg["segundos_por_zona_economica"])
+        fim = self.cfg["fim_do_jogo"]
+        inicio = volta = controlo = mexeu = com_imagem = self.agora()
+        na_lista, anterior, modo, ultimo_clique, clicado, tentado = True, None, None, None, 0, -99
+        em_combate, travagens, travado = False, 0, -99
+        self.mostrar_captureage()
+        self.directo = self.ecra_serve(cores)
+        log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
+        while self.agora() - inicio < fim["minutos_maximos"] * 60:
+            if self.agora() - volta > 60:
+                mexeu = com_imagem = self.agora()  # esteve em pausa: o silencio nao e fim do jogo
+            volta = self.agora()
+            self.vigiar_ligacao()
+            if self.agora() - controlo > 60:
+                controlo = self.agora()
+                if self.no_ar and not self.obs.em_directo():
+                    raise LiveDesligada
+                lista = self.recs.jogos()
+                if lista is not None:
+                    na_lista = any(j["id"] == jogo["id"] for j in lista)
+            # Outra janela a tapar o CaptureAge: volta a po-lo a frente (Ctrl+Alt+P para usar o PC).
+            if not self.jan.a_frente(self.jan.CAPTUREAGE) and self.agora() - tentado > 5:
+                tentado = self.agora()
+                self.mostrar_captureage()
+            try:
+                imagens = self.rajada()
+                mapa = imagens[0]
+            except Exception as e:
+                if self.agora() - com_imagem > fim["segundos_sem_imagem"]:
+                    return log(f"Sem imagem do CaptureAge ({e}); passo a outro jogo.")
+                self.dormir(10)
+                continue
+            com_imagem = self.agora()
+            if ecras.vitoria(self.ecra):
+                notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
+                self.dormir(fim["segundos_a_mostrar_o_resultado"])
+                return log("Jogo terminado: o CaptureAge mostrou o resultado.")
+
+            # Num jogo ja a meio, o CaptureAge comeca do inicio a 9.5X: a 2X ve-se bem e ainda apanha o directo.
+            if travagens < 3 and self.agora() - travado > 5 and ecras.avanco_rapido(self.ecra):
+                if self.jan.clicar(self.jan.CAPTUREAGE, *ecras.VELOCIDADE_2X):
+                    travagens, travado = travagens + 1, self.agora()
+                    log("CaptureAge em avanco rapido: carreguei em 2X.")
+                    if travagens == 3:
+                        log("O avanco rapido nao parou com os cliques anteriores; nao volto a tentar neste jogo.")
+
+            # O que se ve vem atrasado em relacao a lista: o jogo so acaba quando nada mexe.
+            px = minimapa.pixeis(mapa, cores)
+            if anterior is None or minimapa.mudancas(anterior, px) > 2:
+                mexeu = self.agora()
+            anterior = px
+            parado = self.agora() - mexeu
+            if parado >= (fim["segundos_parado"] if not na_lista else fim["segundos_parado_na_lista"]):
+                return log("Jogo terminado: nada mexe no minimapa.")
+
+            movimento = tensao.ver(mapa, self.agora(), px)
+            ataque = ataques.ver([minimapa.ler(i, cores) for i in imagens], mapa.size, self.agora())
+            if ataque:
+                ponto, novo = ataque[0], "batalha grande" if ataque[1] else "ataque"
+            else:
+                ponto, novo = movimento, "movimento de tropas" if movimento else f"economia de {alvo['nome']}"
+            if not ponto:
+                cor = alvo["cor"] if alvo["cor"] != 7 else None
+                ponto = economia.ver(minimapa.agrupar(px, mapa.size), cor, self.agora())
+            if novo != modo:
+                log(f"Camara: {novo}")
+                modo = novo
+            # Nao repete cliques quase no mesmo sitio, para a imagem nao tremer; confirma a cada 30 s.
+            movida = None
+            junto = ultimo_clique and _junto(ponto, ultimo_clique) if ponto else False
+            # Depois de mostrar um combate, da tempo ao publico para o ver; de zonas calmas sai logo.
+            cedo = self.agora() - clicado < (self.cfg["segundos_minimos_no_combate"] if em_combate else 0)
+            if ponto and not cedo and not (junto and self.agora() - clicado < 30):
+                movida = self.ir_para(ponto)
+                if movida:
+                    ultimo_clique, clicado, em_combate = ponto, self.agora(), ataque is not None
+            unidades = {}
+            for cor in px.values():
+                unidades[cor] = unidades.get(cor, 0) + 1
+            unidades.pop(minimapa.DESCONHECIDO, None)
+            notas.decisao(novo, ponto, movida, ataques.novos, ataques.regioes, unidades, self.prova)
+            self.dormir(self.cfg["intervalo_camara"])
+        log("Tempo maximo do jogo atingido.")
+
+    def terminar(self):
+        """Primeiro a cena de fim, depois a descricao com os jogos, e so entao parar a live."""
+        o = self.cfg["obs"]
+        try:
+            self.por_cena(o["cena_fim"], prender=True)
+            log(f"Cena '{o['cena_fim']}'.")
+        except Exception as e:
+            log(f"Nao consegui mudar de cena: {e}")
+        if self.quedas:
+            log(f"A ligacao ao Restream caiu {self.quedas} vezes durante os jogos.")
+        if self.ensaio:
+            log("[ensaio] descricao, sem carregar em Update:\n" + self.descricao())
+            self.painel.actualizar(self.titulo, self.descricao(), carregar=False)
+            return log("[ensaio] agora parava a live.")
+        if self.no_ar and self.historico:
+            log("Descricao:\n" + self.descricao())
+            self.painel.actualizar(self.titulo, self.descricao())
+        self.mostrar_fim()
+        for _ in range(3):
+            try:
+                if not self.obs.em_directo():
+                    return log("Live terminada.")
+                self.obs.parar()
+            except Exception as e:
+                if getattr(e, "code", None) == 501:  # o OBS responde que ja nao ha live a correr
+                    return log("Live terminada. O OBS ficou com a ligacao por fechar: reinicie-o antes da proxima live.")
+                log(f"Nao consegui parar a live: {e}")
+            # Com atraso configurado, o OBS ainda envia o que falta antes de parar.
+            for _ in range(9):
+                self.dormir(10)
+                try:
+                    if not self.obs.em_directo():
+                        return log("Live terminada.")
+                except Exception:
+                    pass
+        log("ATENCAO: a live pode continuar ligada. Confirme no OBS.")
+
+    def mostrar_fim(self):
+        """Espera ate o publico ter visto a cena de fim durante `segundos_da_cena_fim`.
+
+        Com atraso no OBS, a cena so chega ao publico depois dele. Quando a ligacao cai, o OBS deita fora
+        o que estava em atraso: a contagem recomeca. Parar a meio de uma religacao deixa-o preso.
+        """
+        try:
+            atraso = self.obs.atraso()
+        except Exception:
+            atraso = 20
+        precisa = atraso + self.cfg["obs"]["segundos_da_cena_fim"]
+        desde = self.agora()  # so agora: durante a descricao a ligacao pode ter caido sem se notar
+        limite = desde + 300
+        while self.agora() < limite:
+            try:
+                if not self.obs.em_directo():
+                    return
+                if self.obs.a_religar():
+                    desde = self.agora()
+            except Exception:
+                pass
+            if self.agora() - desde >= precisa:
+                return log(f"O publico ja viu a cena de fim (atraso do OBS: {atraso} s).")
+            self.dormir(1)
+        log("A ligacao nao estabilizou em 5 minutos; paro a live assim mesmo.")
+
+    def proximo(self):
+        """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'."""
+        lista = self.recs.jogos(recarregar=True)
+        if lista is None:
+            log("Nao consegui ler o aoe2recs.com.")
+            return "erro", None, None
+        self.lista = lista
+        lista = escolha.ordenar(lista, self.cfg["paises_prioritarios"])
+        prontos = [j for j in lista if not j["espera"]]
+        repetir, sem_link = None, 0
+        for jogo in prontos:
+            alvo = self.enderecos.get(jogo["id"]) or self.recs.endereco(jogo)
+            if not alvo:
+                sem_link += 1
+                continue
+            self.enderecos[jogo["id"]] = alvo
+            if alvo in self.feitos:
+                continue
+            falhas = self.falhas.get(alvo, 0)
+            if falhas == 0:
+                return "jogo", jogo, alvo
+            if falhas == 1 and not repetir:
+                repetir = ("jogo", jogo, alvo)
+        if repetir:
+            return repetir
+        if prontos and sem_link == len(prontos):
+            log("O site nao deu ligacao para nenhum jogo. A sessao pode ter expirado: corra 'entrar'.")
+            return "erro", None, None
+        return ("espera" if len(prontos) < len(lista) else "vazio"), None, None
+
+    def comecar(self):
+        """No primeiro jogo: cena de inicio, so depois a live. O jogo so aparece quando estiver pronto."""
+        if self.comecou:
+            return
+        if self.ensaio or not self.obs.em_directo():
+            self.por_cena(self.cfg["obs"]["cena_inicio"], prender=True)
+            log(f"Cena '{self.cfg['obs']['cena_inicio']}'.")
+            self.dormir(3)
+        self.por_no_ar()
+        self.comecou = True
+
+    def por_no_ar(self):
+        if self.ensaio or self.no_ar:
+            return
+        if not self.obs.em_directo():
+            self.obs.iniciar()
+            self.dormir(15)
+            if not self.obs.em_directo():
+                raise RuntimeError("o OBS nao conseguiu iniciar a live")
+            log("Live iniciada.")
+        self.no_ar = True
+
+    def descricao(self):
+        p = self.cfg["restream"]
+        return restream.descricao(p["descricao_base"], self.historico, p["maximo_descricao"])
+
+    def registar(self, jogo):
+        alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
+        outro = next(j for j in jogo["jogadores"] if j is not alvo)
+        self.historico.append((self.obs.segundos_no_ar(), f"{alvo['nome']} vs {outro['nome']}", jogo["mapa"]))
+
+    def correr(self):
+        lim = self.cfg["limites"]
+        vazias = erros = nao_abriu = 0
+        while True:
+            try:
+                if self.no_ar and not self.obs.em_directo():
+                    raise LiveDesligada
+                estado, jogo, alvo = self.proximo()
+                if estado == "vazio":
+                    vazias += 1
+                    log(f"Sem jogos 1v1 ranked com jogador offline ({vazias}/{lim['sem_jogos']}).")
+                elif estado == "erro":
+                    erros += 1
+                elif estado == "espera":
+                    vazias = erros = 0
+                    log("Ha um jogo quase a abrir para espectadores; espero.")
+                if vazias >= lim["sem_jogos"] or erros >= lim["erros"]:
+                    return self.terminar()
+                if estado != "jogo":
+                    self.dormir(60)
+                    continue
+                vazias = 0
+                log(f"Escolhido: {jogo['id']}")
+                registo.escolha(jogo, self.lista, self.feitos, self.falhas, self.enderecos)
+                self.comecar()
+                if not self.abrir_jogo(jogo, alvo):
+                    self.falhas[alvo] = self.falhas.get(alvo, 0) + 1
+                    nao_abriu += 1
+                    log(f"O CaptureAge nao abriu este jogo ({nao_abriu}/{lim['nao_abriu']}).")
+                    if nao_abriu >= lim["nao_abriu"]:
+                        return self.terminar()
+                    continue
+                self.feitos.add(alvo)
+                nao_abriu = 0
+                self.por_cena(self.cfg["obs"]["cena_jogo"])
+                self.dormir(2)  # o OBS so capta o CaptureAge com a cena activa
+                self.registar(jogo)
+                self.acompanhar(jogo, alvo)
+                erros = 0
+                if lim["jogos_maximos"] and len(self.historico) >= lim["jogos_maximos"]:
+                    log(f"Chegou ao maximo de {lim['jogos_maximos']} jogos.")
+                    return self.terminar()
+            except LiveDesligada:
+                log("Descricao, se a quiser colar:\n" + self.descricao())
+                return log("A live foi parada no OBS; o programa termina aqui.")
+            except Exception as e:
+                erros += 1
+                log(f"Erro ({erros}/{lim['erros']}): {e}")
+                if erros >= lim["erros"]:
+                    return self.terminar()
+                self.dormir(30)
+
+
+def cores_do_jogo(jogo):
+    """Cores dos jogadores, ou None (todas) quando o site nao as mostra."""
+    cores = {j["cor"] for j in jogo["jogadores"]}
+    return None if None in cores else cores
+
+
+def pedir_sessao(recs):
+    log("Inicie sessao com Steam ou Xbox na janela do Chrome que este programa abriu (canto superior). Espero 5 minutos.")
+    if not recs.esperar_sessao(300):
+        sys.exit("A sessao no aoe2recs.com nao foi iniciada nessa janela.")
+    log("Sessao iniciada no aoe2recs.com.")
+
+
+def _junto(a, b):
+    return abs(a[0] - b[0]) < 0.04 and abs(a[1] - b[1]) < 0.04
+
+
+def main():
+    import fontes
+    import janelas
+    sys.stdout.reconfigure(errors="replace")  # nomes em chines, etc.
+    if not CONFIG.exists():
+        CONFIG.write_text((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"), encoding="utf-8")
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    modo = sys.argv[1] if len(sys.argv) > 1 else "live"
+    if modo not in ("entrar", "painel", "listar", "ensaio", "live"):
+        sys.exit(__doc__)
+
+    if modo == "painel":
+        for campo, onde in (("separador", "o separador 'Stream Information'"), ("titulo", "o campo Title"),
+                            ("descricao", "o campo Description"), ("update", "o botao Update")):
+            print(f"Ponha o rato sobre {onde}, sem clicar. Gravo em 8 segundos.")
+            time.sleep(8)
+            cfg["restream"][campo] = janelas.posicao_do_rato(janelas.OBS)
+        cfg["restream"]["tamanho_da_janela"] = janelas.tamanho(janelas.OBS)
+        CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+        print("Gravado.")
+        return
+
+    recs = fontes.Recs(cfg["paises_prioritarios"])
+    try:
+        if modo == "entrar":
+            pedir_sessao(recs)
+            return
+        if modo == "listar":
+            jogos = recs.jogos() or []
+            servem = escolha.ordenar(jogos, cfg["paises_prioritarios"])
+            for titulo, grupo in (("Servem, por ordem:", servem), ("Excluidos:", [j for j in jogos if j not in servem])):
+                print(titulo)
+                for j in grupo:
+                    print(" - " + " vs ".join(f"{p['nome']} [{p['pais'] or '-'}] {p['elo']}{' EM STREAM' if p['stream'] else ''}"
+                                              for p in j["jogadores"])
+                          + ("" if j["ranked_1v1"] else " (nao e 1v1 ranked)") + (" (ainda nao abriu)" if j["espera"] else ""))
+            e = next((j for j in servem if not j["espera"]), None)
+            print(f"Escolheria: {e['id']} (a seguir {escolha.jogador_a_seguir(e, cfg['paises_prioritarios'])['nome']})"
+                  if e else "Nenhum jogo serve agora.")
+            return
+        recs.jogos()
+        if not recs.esperar_sessao(9):
+            pedir_sessao(recs)
+        obs = fontes.OBS(cfg["obs"])
+        if modo == "ensaio" and obs.em_directo():
+            sys.exit("O OBS esta em directo. Faca o ensaio com a live desligada.")
+        em_directo = obs.em_directo()
+        painel = restream.Painel(cfg["restream"], janelas, time.sleep, log)
+        titulo = nome_live.nome()
+        if modo == "ensaio":
+            cfg["limites"]["jogos_maximos"] = cfg["limites"]["jogos_no_ensaio"]
+            log(f"O ensaio para sozinho ao fim de {cfg['limites']['jogos_no_ensaio']} jogos.")
+            log(f"Nome da live: {titulo}")
+            painel.actualizar(titulo, cfg["restream"]["descricao_base"], carregar=False)
+        elif em_directo:
+            if input("O OBS ja esta em directo. Assumir essa live? (s/n) ").strip().lower() != "s":
+                return
+        em_falta = obs.em_falta()
+        if em_falta:
+            sys.exit("Nao existe no OBS: " + ", ".join(em_falta) + ". Corrija os nomes em config.json.")
+        if modo == "live" and not em_directo:
+            log(f"Nome da live: {titulo}")
+            if not painel.actualizar(titulo, cfg["restream"]["descricao_base"]):
+                janelas.copiar(titulo)
+                input("O nome esta copiado: cole-o no painel Stream Information do OBS, carregue em Update e depois em Enter aqui. ")
+        PARAR.unlink(missing_ok=True)
+        janelas.manter_acordado()
+        janelas.vigiar_pausa()
+        print("Para usar o PC: Ctrl+Alt+P pausa e retoma.")
+        try:
+            obs.silenciar()
+            realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio")
+            realizador.titulo = None if em_directo else titulo
+            realizador.correr()
+        finally:
+            obs.repor_som()
+    except KeyboardInterrupt:
+        log("Interrompido por si. Se havia live, continua ligada no OBS.")
+    finally:
+        try:
+            recs.fechar()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    try:
+        log(f"Atalaia {VERSAO}. Modo: " + " ".join(sys.argv[1:] or ["live"]))
+        main()
+    except SystemExit as e:
+        if e.code:
+            log(f"Parou: {e.code}")
+        sys.exit(1 if e.code else 0)
+    except Exception:
+        log(traceback.format_exc())
+        sys.exit(1)

@@ -1,0 +1,187 @@
+"""Ligacoes externas: pagina do aoe2recs.com e OBS (ambas locais e gratuitas)."""
+import base64
+import io
+import json
+import os
+from pathlib import Path
+
+import obsws_python as obsws
+from PIL import Image
+from playwright.sync_api import Error as ErroBrowser
+from playwright.sync_api import sync_playwright
+
+AQUI = Path(__file__).parent
+SILENCIADOS = AQUI.parent / "silenciados.json"
+URL = "https://aoe2recs.com/"
+# O site abre o jogo por um iframe escondido; aqui guardamos so o endereco.
+INTERCEPTAR = """
+window.__paises = %s; window.__alvo = null;
+const original = Node.prototype.appendChild;
+Node.prototype.appendChild = function (n) {
+  if (n && n.tagName === 'IFRAME' && String(n.src).startsWith('aoe2de://')) { window.__alvo = n.src; return n; }
+  return original.call(this, n);
+};
+"""
+
+
+def pasta_do_perfil():
+    """Perfil do Chrome so deste programa, fora da pasta do codigo porque guarda a sessao iniciada."""
+    pasta = Path(os.environ["LOCALAPPDATA"]) / "aoe-autostream" / "perfil_chrome"
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta
+
+
+class Recs:
+    def __init__(self, paises):
+        self.pw, self.paises = sync_playwright().start(), paises
+        self.js = (AQUI / "ler_jogos.js").read_text(encoding="utf-8")
+        self._abrir()
+
+    def _abrir(self):
+        self.ctx = self.pw.chromium.launch_persistent_context(
+            str(pasta_do_perfil()), channel="chrome", headless=False, viewport={"width": 1100, "height": 800},
+            args=["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"])
+        self.ctx.add_init_script(INTERCEPTAR % json.dumps(self.paises))
+        self.pag = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        try:
+            self.pag.goto(URL)
+        except ErroBrowser:
+            pass  # jogos() volta a tentar
+
+    def jogos(self, recarregar=False):
+        """Lista de jogos, ou None se a pagina nao pode ser lida."""
+        for tentativa in range(2):
+            try:
+                if self.pag.is_closed():  # o Chrome foi abaixo ou alguem fechou a janela
+                    self._reabrir()
+                if recarregar or tentativa:
+                    self.pag.goto(URL)
+                    self.pag.wait_for_timeout(5000)
+                r = self.pag.evaluate(self.js)
+                if r["pronta"]:
+                    return r["jogos"]
+            except ErroBrowser:
+                pass
+        return None
+
+    def _reabrir(self):
+        try:
+            self.ctx.close()
+        except ErroBrowser:
+            pass
+        self._abrir()
+
+    def sessao_iniciada(self):
+        """True so na propria pagina do aoe2recs (nao na da Steam ou da Xbox) e sem o convite para entrar."""
+        try:
+            return (self.pag.url.startswith(URL) and self.pag.locator("table").count() > 0
+                    and self.pag.get_by_text("Log in with", exact=False).locator("visible=true").count() == 0)
+        except ErroBrowser:
+            return False  # a meio de mudar de pagina
+
+    def esperar_sessao(self, segundos):
+        """Espera que a pessoa inicie sessao na janela do programa."""
+        seguidas = 0
+        for _ in range(segundos // 3):
+            seguidas = seguidas + 1 if self.sessao_iniciada() else 0
+            if seguidas == 2:
+                return True
+            try:
+                self.pag.wait_for_timeout(3000)
+            except ErroBrowser:
+                return False  # a janela foi fechada
+        return False
+
+    def endereco(self, jogo):
+        """aoe2de://1/<id> do jogo, ou None (sem sessao, versao diferente, etc.)."""
+        try:
+            self.pag.evaluate("window.__alvo = null")
+            # Procura o jogo outra vez pelo nome: a lista muda de ordem a qualquer momento.
+            link = self.pag.evaluate_handle(self.js, jogo["id"]).as_element()
+            if not link:
+                return None
+            link.click(timeout=5000)
+            self.pag.wait_for_timeout(1500)
+            alvo = self.pag.evaluate("window.__alvo")
+        except ErroBrowser:
+            return None
+        return alvo if alvo and alvo.startswith("aoe2de://1/") and alvo[11:].isdigit() else None
+
+    def fechar(self):
+        self.ctx.close()
+        self.pw.stop()
+
+
+class OBS:
+    def __init__(self, cfg):
+        self.cfg, self.c, self.silenciados = cfg, None, []
+        self._ligar()
+
+    def _ligar(self):
+        ws = Path(os.environ["APPDATA"]) / "obs-studio/plugin_config/obs-websocket/config.json"
+        senha = json.loads(ws.read_text(encoding="utf-8-sig")).get("server_password", "")
+        self.c = obsws.ReqClient(host="localhost", port=self.cfg["porta"], password=senha, timeout=10)
+
+    def _pedir(self, metodo, *args):
+        try:
+            return getattr(self.c, metodo)(*args)
+        except obsws.error.OBSSDKRequestError:
+            raise  # o OBS respondeu que nao: repetir nao ajuda
+        except Exception:
+            self._ligar()
+            return getattr(self.c, metodo)(*args)
+
+    def em_falta(self):
+        """Nomes de cenas/fontes da configuracao que nao existem no OBS."""
+        cenas = {c["sceneName"] for c in self._pedir("get_scene_list").scenes}
+        fontes = {f["inputName"] for f in self._pedir("get_input_list").inputs}
+        return ([n for n in (self.cfg["cena_inicio"], self.cfg["cena_jogo"], self.cfg["cena_fim"]) if n not in cenas]
+                + [n for n in [self.cfg["fonte_captureage"], *self.cfg["silenciar"]] if n not in fontes])
+
+    def silenciar(self):
+        # A lista fica em disco: se o programa for fechado a forca, o proximo ainda sabe o que repor.
+        if SILENCIADOS.exists():
+            self.silenciados = json.loads(SILENCIADOS.read_text(encoding="utf-8"))
+        for nome in self.cfg["silenciar"]:
+            if not self._pedir("get_input_mute", nome).input_muted and nome not in self.silenciados:
+                self.silenciados.append(nome)
+        SILENCIADOS.write_text(json.dumps(self.silenciados), encoding="utf-8")
+        for nome in self.silenciados:
+            self._pedir("set_input_mute", nome, True)
+
+    def repor_som(self):
+        while self.silenciados:
+            self._pedir("set_input_mute", self.silenciados[-1], False)
+            self.silenciados.pop()
+        SILENCIADOS.unlink(missing_ok=True)
+
+    def em_directo(self):
+        return self._pedir("get_stream_status").output_active
+
+    def a_religar(self):
+        """O OBS perdeu a ligacao ao Restream e esta a tentar voltar."""
+        return self._pedir("get_stream_status").output_reconnecting
+
+    def atraso(self):
+        """Segundos do "Stream Delay" do OBS (0 se estiver desligado)."""
+        ler = lambda nome: self._pedir("get_profile_parameter", "Output", nome).parameter_value
+        return int(ler("DelaySec") or 20) if ler("DelayEnable") == "true" else 0
+
+    def segundos_no_ar(self):
+        return self._pedir("get_stream_status").output_duration / 1000
+
+    def cena(self, nome):
+        self._pedir("set_current_program_scene", nome)
+
+    def cena_actual(self):
+        return self._pedir("get_current_program_scene").current_program_scene_name
+
+    def iniciar(self):
+        self._pedir("start_stream")
+
+    def parar(self):
+        self._pedir("stop_stream")
+
+    def imagem(self):
+        r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", 2560, 1440, 95)
+        return Image.open(io.BytesIO(base64.b64decode(r.image_data.split(",", 1)[1])))

@@ -1,0 +1,93 @@
+{
+  "obs": {
+    "porta": 4455,
+    "cena_inicio": "Starting soon",
+    "cena_jogo": "Main Scene NO CAM",
+    "fonte_captureage": "GameCapture",
+    "cena_fim": "Stream Ended",
+    "segundos_da_cena_fim": 30,
+    "silenciar": [
+      "Audio Input Capture",
+      "Application Audio Capture (BETA)"
+    ]
+  },
+  "paises_prioritarios": [
+    "pt",
+    "br"
+  ],
+  "minimapa": {
+    "x0": 0.38,
+    "y0": 0.785,
+    "x1": 0.62,
+    "y1": 0.995
+  },
+  "abrir_captureage": {
+    "programa": "%LOCALAPPDATA%\\Programs\\CaptureAge\\CaptureAge.exe",
+    "segundos_ate_refresh": 10,
+    "tentativas": 3,
+    "segundos_depois_de_espectar": 45,
+    "segundos_depois_da_gravacao": 10
+  },
+  "intervalo_camara": 0.3,
+  "ataques": {
+    "imagens": 5,
+    "segundos_entre_imagens": 0.25,
+    "troca": 15,
+    "piscos_batalha": 3,
+    "tolerancia": 6
+  },
+  "tensao": {
+    "max_calmo": 24,
+    "max_combate": 180,
+    "descanso": 45,
+    "memoria": 8
+  },
+  "registo": {
+    "jogos_guardados": 40,
+    "gravacoes": "%USERPROFILE%\\Games\\Age of Empires 2 DE\\*\\savegame\\*.aoe2record",
+    "imagens_por_jogo": 300,
+    "relogio": [0.465, 0.108, 0.535, 0.14]
+  },
+  "segundos_por_zona_economica": 18,
+  "segundos_minimos_no_combate": 5,
+  "segundos_sem_uso_para_sair_da_pausa": 600,
+  "fim_do_jogo": {
+    "segundos_a_mostrar_o_resultado": 15,
+    "segundos_parado": 60,
+    "segundos_parado_na_lista": 300,
+    "segundos_sem_imagem": 120,
+    "minutos_maximos": 240
+  },
+  "limites": {
+    "jogos_maximos": 0,
+    "jogos_no_ensaio": 2,
+    "sem_jogos": 3,
+    "erros": 10,
+    "nao_abriu": 5
+  },
+  "restream": {
+    "tamanho_da_janela": [
+      2560,
+      1369
+    ],
+    "separador": [
+      0.866,
+      0.7692
+    ],
+    "titulo": [
+      0.9074,
+      0.122
+    ],
+    "descricao": [
+      0.9133,
+      0.2184
+    ],
+    "update": [
+      0.9168,
+      0.7356
+    ],
+    "descricao_base": "#mozofempires #ageofempires2",
+    "maximo_descricao": 5000,
+    "segundos_depois_do_update": 10
+  }
+}

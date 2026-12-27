@@ -1,0 +1,31 @@
+# Configuração
+
+As opções ficam em `config.json`, na pasta principal. As posições são fracções da janela, de 0 a 1.
+
+| Opção | Significado |
+| --- | --- |
+| `obs.porta` | Porta do WebSocket do OBS |
+| `obs.cena_inicio`, `cena_jogo`, `cena_fim` | Nomes das cenas |
+| `obs.fonte_captureage` | Fonte do OBS que mostra o CaptureAge |
+| `obs.segundos_da_cena_fim` | Tempo que o público vê a cena de fim, além do atraso do OBS |
+| `obs.silenciar` | Fontes de som desligadas durante a live |
+| `paises_prioritarios` | Códigos dos países, por ordem de preferência |
+| `minimapa` | Onde está o minimapa na janela do CaptureAge |
+| `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |
+| `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
+| `ataques.imagens`, `segundos_entre_imagens` | Quantas imagens compara para ver os piscos, e com que intervalo |
+| `ataques.troca` | Segundos até saltar para outro ataque |
+| `ataques.piscos_batalha` | Piscos na mesma região que contam como batalha grande |
+| `ataques.tolerancia` | Segundos que um pisco continua a contar |
+| `tensao` | Tempo máximo numa zona só com movimento, e descanso antes de lá voltar |
+| `registo.jogos_guardados` | Partidas guardadas em `registos/`; as mais antigas são apagadas |
+| `registo.gravacoes` | Onde o jogo guarda as gravações |
+| `segundos_por_zona_economica` | Tempo em cada base quando não há acção |
+| `segundos_minimos_no_combate` | Tempo mínimo a mostrar um combate |
+| `segundos_sem_uso_para_sair_da_pausa` | Retoma da pausa quando ninguém usa o PC |
+| `fim_do_jogo` | Tempo a mostrar o resultado e sinais de que a partida acabou |
+| `limites.jogos_maximos` | Partidas por live; 0 é sem limite |
+| `limites.jogos_no_ensaio` | Partidas até o ensaio parar sozinho |
+| `limites.sem_jogos` | Leituras seguidas sem partidas antes de fechar a live |
+| `limites.erros`, `nao_abriu` | Falhas seguidas antes de fechar a live |
+| `restream` | Posição dos campos do painel, texto base e tamanho máximo da descrição |

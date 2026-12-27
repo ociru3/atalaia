@@ -1,0 +1,456 @@
+"""Simula o fluxo completo e os casos problematicos, sem OBS, jogo nem browser."""
+import copy
+import datetime
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image, ImageDraw
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "atalaia"))
+
+import autostream
+import ecras
+import escolha
+import nome_live
+import registo
+
+registo.PASTA = Path(tempfile.mkdtemp())
+registo.Registo.__init__.__defaults__ = (registo.PASTA,) + registo.Registo.__init__.__defaults__[1:]
+
+P = ["pt", "br"]
+J = lambda n, p, e, c, s=False: dict(nome=n, pais=p, elo=e, cor=c, stream=s)
+
+
+def G(id, *jogadores, espera=False, ranked=True):
+    return dict(id=id, mapa="Arabia", jogadores=list(jogadores), espera=espera, ranked_1v1=ranked)
+
+
+ELO = G("elo", J("Hera", "", 2900, 1), J("Lie", "", 2850, 2))
+BR = G("br", J("Falcao", "br", 2501, 1), J("Jub", "", 2334, 2))
+PT = G("pt", J("X", "", 2700, 1), J("Greed", "pt", 2364, 2))
+PT_FFA = G("pt_ffa", J("Greed", "pt", 2368, 1), J("Z", "", 2000, 2), ranked=False)
+
+# Falcao ganha, com o adversario em stream; Monoz e o maior Elo offline
+FALCAO = G("falcao", J("Falcao", "br", 2501, 1), J("ChossMx", "", 2271, 6, True))
+MONOZ = G("monoz", J("Monoz", "", 2788, 1), J("Chart", "", 2691, 2))
+KASVA = G("kasva", J("Kasva", "", 2741, 2), J("FreakinAndy", "", 2863, 3, True))
+STREAM = G("stream", J("A", "pt", 2900, 1, True), J("B", "br", 2800, 2, True))
+ids = lambda l: [j["id"] for j in escolha.ordenar(l, P)]
+assert ids([KASVA, PT_FFA, STREAM, MONOZ, FALCAO]) == ["falcao", "monoz", "kasva"]
+assert ids([ELO, BR, PT]) == ["pt", "br", "elo"]
+assert escolha.jogador_a_seguir(KASVA, P)["nome"] == "Kasva"
+assert escolha.jogador_a_seguir(PT, P)["nome"] == "Greed"
+
+hoje = datetime.date(2026, 12, 27)
+nomes = [nome_live.nome(hoje + datetime.timedelta(i)) for i in range(len(nome_live.CITACOES))]
+assert len(set(n.split("”")[0] for n in nomes)) == len(nomes) and max(map(len, nomes)) <= 100
+assert nomes[0].endswith("Sun Tzu | 27/12/2026")
+
+
+def desenhar(nome):
+    """Ecra do jogo so com os botoes vermelhos que o identificam."""
+    img = Image.new("RGB", (1456, 819), (20, 20, 20))
+    for fx, fy in dict(ecras._VERMELHOS).get(nome, []):
+        ImageDraw.Draw(img).rectangle([fx * 1456 - 5, fy * 819 - 5, fx * 1456 + 5, fy * 819 + 5], fill=(120, 5, 10))
+    if nome == ecras.MENU_JOGO:
+        menu_da_partida(img, MENU_NORMAL)
+    return img
+
+
+# alturas dos botoes medidas em ecras reais; com "Invitations" o menu fica mais abaixo
+MENU_NORMAL = (.443, .481, .52, .56, .599)
+MENU_CONVITES = (.411, .47, .508, .548, .588, .627)
+
+
+def menu_da_partida(img, alturas):
+    for y in alturas:
+        ImageDraw.Draw(img).rectangle([.437 * 1456, (y - .0125) * 819, .563 * 1456, (y + .0125) * 819], fill=(120, 5, 10))
+    return img
+
+
+ECRAS = {n: desenhar(n) for n in (ecras.CONFIRMAR, ecras.MENU_JOGO, ecras.ESTATISTICAS, ecras.FIM, ecras.LOBBY, ecras.MENU, ecras.OUTRO)}
+assert all(ecras.estado(i) == n for n, i in ECRAS.items())
+for alturas, quit_ in ((MENU_NORMAL, .443), (MENU_CONVITES, .47)):
+    img = menu_da_partida(Image.new("RGB", (1456, 819), (20, 20, 20)), alturas)
+    assert ecras.estado(img) == ecras.MENU_JOGO and abs(ecras.sair(img, ecras.MENU_JOGO)[1] - quit_) < .004
+
+
+def resultado(img, fundo=(26, 26, 26)):
+    """O quadro "Game over" do CaptureAge, com as medidas do verdadeiro."""
+    d, (w, h) = ImageDraw.Draw(img), img.size
+    d.rectangle([.344 * w, 0, .656 * w, .652 * h], fill=fundo)
+    d.rectangle([.402 * w, .607 * h, .475 * w, .642 * h], fill=(204, 180, 105))
+    return img
+
+
+AREIA = (215, 175, 115)
+assert ecras.vitoria(resultado(Image.new("RGB", (2560, 1440), AREIA)))
+# areia com sombras escuras nos sitios do quadro: foi dado como fim em 5 dos 20 jogos de 27/12
+img = Image.new("RGB", (2560, 1440), AREIA)
+for x in (.355, .39):
+    ImageDraw.Draw(img).rectangle([(x - .004) * 2560, 700, (x + .004) * 2560, 1000], fill=(30, 26, 20))
+assert not ecras.vitoria(img)
+ImageDraw.Draw(img).rectangle([.344 * 2560, 700, .395 * 2560, 1000], fill=(26, 26, 26))  # nem com uma sombra lisa
+assert not ecras.vitoria(img)
+
+
+class Mundo:
+    """`plano(t)` da a lista do site; `duracao` e quanto tempo cada jogo mexe no ecra."""
+
+    def __init__(self, plano, duracao=900, abre=True, frente=True, live_cai=None, erro_obs=None):
+        self.t, self.plano, self.duracao, self.abre = 0.0, plano, duracao, abre
+        self.frente, self.live_cai, self.erro_obs = frente, live_cai, erro_obs
+        self.vivo, self.accoes, self.abertos, self.cliques, self.log = False, [], [], [], []
+        self.a_parar, self.inicio_live, self.maximo = None, 0, 0
+        self.jogo, self.desde, self.trazidos, self.ca_aberto, self.programas = 0, 0, 0, True, []
+        self.ecra, self.preso = ecras.MENU, False
+        self.jogo_aberto, self.ignora = True, 0  # ignora: quantas vezes o link nao faz nada
+        self.no_obs = None
+        self.jan = SimpleNamespace(programa_da_frente=lambda: "outro.exe", CAPTUREAGE="c", JOGO="j", procurar=lambda n: self.ca_aberto if n == "c" else self.jogo_aberto,
+                                   jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla,
+                                   fotografar=self.fotografar, a_frente=lambda n: self.frente,
+                                   em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
+                                   clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
+        self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
+
+    def fotografar(self, n):
+        if n == "j":
+            return ECRAS[self.ecra]
+        self.do_ecra += 1
+        return self.imagem()
+
+    def retomar(self): self.pausado = lambda: False
+
+    # site
+    def jogos(self, recarregar=False): return copy.deepcopy(self.plano(self.t))
+    def endereco(self, j): return None if j.get("sem_link") else "aoe2de://1/" + j["id"]
+
+    # jogo e janelas
+    def abrir(self, alvo):
+        if not alvo.startswith("aoe2de:"):
+            self.programas.append(alvo)
+            self.ca_aberto = True
+            return
+        self.abertos.append(alvo[11:])
+        if self.ignora:
+            self.ignora -= 1
+            return
+        if self.jogo_aberto and self.ecra != ecras.MENU:
+            return  # na versao Xbox o link so funciona no menu principal
+        self.jogo_aberto, self.ecra = True, ecras.OUTRO
+        if self.abre is True or alvo[11:] in (self.abre or ()):
+            self.jogo, self.desde = self.jogo + 1, self.t
+
+    def trazer(self, n):
+        self.trazidos += n == "c"
+        self.frente = n == "c"  # so uma janela pode estar a frente
+        return True
+
+    def tecla(self, codigo):
+        if self.ecra == ecras.OUTRO and not self.preso:
+            self.ecra = ecras.MENU_JOGO
+
+    def clicar(self, n, x, y):
+        if n == "j":
+            assert (x, y) == ecras.sair(ECRAS[self.ecra], self.ecra)
+            self.ecra = {ecras.MENU_JOGO: ecras.CONFIRMAR, ecras.FIM: ecras.ESTATISTICAS, ecras.CONFIRMAR: ecras.ESTATISTICAS}.get(self.ecra, ecras.MENU)
+            return True
+        if self.frente and n == "c":
+            self.cliques.append((self.t, x, y))
+        return self.frente
+
+    # painel do Restream
+    def actualizar(self, titulo, texto, carregar=True):
+        self.accoes.append("DESCRICAO" if carregar else "PREENCHER")
+        self.texto = texto
+
+    # OBS
+    def segundos_no_ar(self): return self.t - self.inicio_live
+    def em_directo(self):
+        if self.a_parar and self.t > self.a_parar + 20:  # atraso de 20 s, como no OBS dele
+            self.vivo = False
+        if self.live_cai and self.t > self.live_cai:
+            self.vivo = False
+        return self.vivo
+
+    def a_religar(self): return False
+    def atraso(self): return 20
+    def cena(self, n): self.accoes.append(n); self.no_obs = n
+    def cena_actual(self): return self.no_obs
+    def iniciar(self): self.vivo, self.inicio_live = True, self.t; self.accoes.append("INICIAR")
+    def parar(self): self.a_parar = self.t; self.accoes.append("PARAR")
+
+    def imagem(self):
+        if self.erro_obs and self.erro_obs(self.t):
+            raise RuntimeError("sem OBS")
+        img = Image.new("RGB", (1280, 720), (40, 90, 40))
+        if self.jogo:
+            d = ImageDraw.Draw(img)
+            passo = int(min(self.t - self.desde, self.duracao) / 5)
+            x = 560 + 45 * (self.jogo % 3) + passo % 12
+            d.rectangle([x, 640, x + 9, 649], fill=(0, 0, 255))
+            d.rectangle([700, 625 + 20 * (self.jogo % 3), 712, 637 + 20 * (self.jogo % 3)], fill=(255, 0, 0))
+            # a moldura da camara anda mesmo depois do fim e nao pode contar como movimento
+            k = int(self.t / 18) % 5 * 9
+            d.rectangle([590 + k, 620, 640 + k, 660], outline=(230, 230, 230), width=2)
+        return img
+
+    def correr(self, **kw):
+        cfg = autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))
+        cfg["intervalo_camara"], cfg["ataques"]["imagens"] = 6, 1  # chega para o fluxo e e mais rapido
+        cfg["limites"]["jogos_maximos"] = self.maximo
+        autostream.log = self.log.append
+        r = autostream.Realizador(cfg, self, self, self.jan, self.abrir, self, dormir=self.dormir, agora=lambda: self.t, **kw)
+        r.correr()
+        return self
+
+    def dormir(self, s):
+        self.t += s
+        assert self.t < 40000, ("nunca termina", self.log[-8:])
+
+
+FIM = ["Stream Ended", "DESCRICAO", "PARAR"]
+CENA, INICIO = "Main Scene NO CAM", "Starting soon"
+
+# normal: portugues, depois maior Elo, depois sem jogos
+m = Mundo(lambda t: [ELO, PT] if t < 600 else [ELO] if t < 1500 else []).correr()
+assert m.abertos == ["pt", "elo"], m.abertos
+assert m.accoes == [INICIO, "INICIAR", CENA, CENA] + FIM, m.accoes
+linhas = m.texto.splitlines()
+assert linhas[0].startswith("#mozofempires") and linhas[3] == "0:00 Greed vs X (Arabia)" and "Hera vs Lie" in linhas[4]
+assert all(.38 < x < .62 and .78 < y < 1 for _, x, y in m.cliques) and m.cliques
+
+# desforra: os mesmos jogadores continuam na lista com outro inicio
+d1, d2 = dict(PT, id="pt1"), dict(PT, id="pt2")
+m = Mundo(lambda t: [d1] if t < 700 else [d2] if t < 1900 else []).correr()
+assert m.abertos == ["pt1", "pt2"] and m.accoes[-3:] == FIM, m.abertos
+
+# atraso: sai da lista muito antes de acabar no ecra; ve-se ate ao fim
+m = Mundo(lambda t: [PT] if t < 300 else [], duracao=3000).correr()
+assert 3000 < m.t < 3600, m.t
+
+# lista presa: o jogo acabou mas o site continua a mostra-lo
+m = Mundo(lambda t: [PT]).correr()
+assert m.abertos == ["pt"] and m.accoes[-3:] == FIM and m.t < 2000, (m.abertos, m.t)
+
+# ainda em espera: nao conta como falta de jogos
+m = Mundo(lambda t: [dict(PT, espera=True)] if t < 600 else [PT] if t < 900 else []).correr()
+assert m.abertos == ["pt"], m.abertos
+
+# um jogo que nao abre: tenta os outros primeiro e nao fica preso nele
+m = Mundo(lambda t: [PT, ELO] if t < 2500 else [], abre=("elo",)).correr()
+assert m.abertos[:2] == ["pt", "elo"] and m.abertos.count("pt") <= 2 and m.accoes[-3:] == FIM, m.abertos
+
+# nenhum abre: desiste em vez de ficar parado; o publico so ve a cena de inicio e a do fim
+m = Mundo(lambda t: [PT, ELO], abre=False).correr()
+assert m.abertos == ["pt", "elo"] * 2 and m.accoes == [INICIO, "INICIAR", "Stream Ended", "PARAR"], (m.abertos, m.accoes)
+
+# site em baixo durante pouco tempo nao acaba a live; em baixo muito tempo acaba
+m = Mundo(lambda t: [PT] if t < 300 else None if t < 1500 else [ELO] if t < 1800 else []).correr()
+assert m.abertos == ["pt", "elo"], m.abertos
+m = Mundo(lambda t: [PT] if t < 300 else None).correr()
+assert m.accoes[-3:] == FIM
+
+# live parada a mao: o programa nao a volta a ligar
+m = Mundo(lambda t: [PT, ELO], live_cai=500).correr()
+assert m.accoes.count("INICIAR") == 1 and "DESCRICAO" not in m.accoes and "Stream Ended" not in m.accoes, m.accoes
+
+# CaptureAge sem imagem a meio: passa a outro jogo
+m = Mundo(lambda t: [PT, ELO] if t < 900 else [], duracao=5000, erro_obs=lambda t: 400 < t < 600).correr()
+assert m.abertos == ["pt", "elo"], m.abertos
+
+# outra janela tapa o CaptureAge: volta a frente em segundos, mesmo com alguem ao PC
+m = Mundo(lambda t: [PT] if t < 900 else [])
+trazidos, tapado = [], []
+def sempre_atras(n):
+    if n == "c" and 400 < m.t and not tapado:
+        tapado.append(m.t)
+        m.frente = False
+    return m.frente
+def trazer(n):
+    trazidos.append(m.t)
+    return Mundo.trazer(m, n)
+m.jan.a_frente, m.jan.trazer = sempre_atras, trazer
+m.correr()
+assert tapado and any(0 <= t - tapado[0] < 10 for t in trazidos), (tapado, trazidos)
+assert m.do_ecra > 100, "devia ler o minimapa do ecra"
+
+# o Windows recusa sempre: regista a falha, nao para o programa
+m = Mundo(lambda t: [PT] if t < 900 else [])
+m.jan.a_frente = lambda n: False
+m.jan.trazer = lambda n: n == "j"
+m.correr()
+assert any("Nao consegui trazer" in l for l in m.log) and m.accoes[-1] == "PARAR"
+
+# pausa (Ctrl+Alt+P): nao clica nem traz janelas; retoma pela tecla ou ao fim de 10 min sem uso
+for fim_pausa in (600, None):
+    m = Mundo(lambda t: [PT] if t < 3000 else [], duracao=2500)
+    m.uso = 400
+    m.pausado = lambda m=m, f=fim_pausa: 400 < m.t < (f or 1e9)
+    trazer_base, trazidos = m.jan.trazer, []
+    m.jan.trazer = lambda n, m=m, b=trazer_base, l=trazidos: l.append(m.t) or b(n)
+    m.correr()
+    acaba = fim_pausa or 1000
+    assert not [t for t, _, _ in m.cliques if 402 < t < acaba] and not [t for t in trazidos if 402 < t < acaba]
+    assert any(t > acaba for t, _, _ in m.cliques) and any("Retomado" in l for l in m.log)
+
+# o jogo pisca um ecra que nao e o menu: nao conta como partida aberta; uma leitura falhada nao a desfaz
+m = Mundo(lambda t: [PT] if t < 600 else [])
+leituras = []
+def fotografar(n):
+    if n == "j" and m.abertos:
+        leituras.append(1)
+        if len(leituras) == 1:
+            raise OSError("ecra a mudar")
+    return Mundo.fotografar(m, n)
+m.jan.fotografar = fotografar
+m.correr()
+assert m.abertos == ["pt"], m.abertos
+
+# so ha jogos que nao servem: conta como falta de jogos
+m = Mundo(lambda t: [PT_FFA, STREAM]).correr()
+assert m.abertos == [] and "INICIAR" not in m.accoes and "PARAR" not in m.accoes, m.accoes
+
+# CaptureAge fechado: o programa abre-o uma vez e tra-lo para a frente
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.ca_aberto = m.frente = False
+m.correr()
+assert len(m.programas) == 1 and m.programas[0].endswith("CaptureAge.exe") and m.abertos == ["pt"] and m.trazidos
+
+# a partida nao aparece em 10 s: refresh e nova tentativa; a terceira falha passa a outro jogo (jogo fechado ou no menu)
+for aberto in (False, True):
+    for falhas, esperado in ((2, ["pt"] * 3), (3, ["pt"] * 3 + ["elo"])):
+        m = Mundo(lambda t: [PT, ELO] if t < 600 else [])
+        m.jogo_aberto, m.ignora = aberto, falhas
+        m.correr()
+        assert m.abertos[:len(esperado)] == esperado and sum("nao apareceu" in l for l in m.log) == falhas, (m.abertos, m.log)
+
+# comeca a meio de outra partida: sai dela ate ao menu principal antes de abrir o link
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.ecra = ecras.OUTRO
+m.correr()
+assert m.abertos == ["pt"], m.abertos
+# a partida anterior acabou: "The game is over"
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.ecra = ecras.FIM
+m.correr()
+assert m.abertos == ["pt"], m.abertos
+# o CaptureAge mostra o resultado: passa ao jogo seguinte logo a seguir
+m = Mundo(lambda t: [PT, ELO] if t < 1500 else [], duracao=5000)
+imagem = m.imagem
+def com_resultado(*a, **k):
+    img = imagem(*a, **k)
+    if len(m.abertos) == 1 and m.t > 500:
+        resultado(img)
+    return img
+m.imagem = com_resultado
+m.correr()
+assert m.abertos[:2] == ["pt", "elo"] and any("resultado" in l for l in m.log), (m.abertos, m.log)
+# o CaptureAge arranca a 9.5X: carrega em 2X uma vez e segue
+m = Mundo(lambda t: [PT] if t < 900 else [])
+imagem, clicar, travou = m.imagem, m.clicar, []
+def a_acelerar(*a, **k):
+    img = imagem(*a, **k)
+    if not travou:
+        d, (w, h) = ImageDraw.Draw(img), img.size
+        d.rectangle([.4152 * w, .983 * h, .428 * w, .993 * h], fill=(230, 230, 230))
+    return img
+def travar(n, x, y):
+    if (x, y) == ecras.VELOCIDADE_2X:
+        travou.append(m.t)
+    return clicar(n, x, y)
+m.imagem, m.jan.clicar = a_acelerar, travar
+m.correr()
+assert len(travou) == 1 and m.accoes[-3:] == FIM, travou
+# nao consegue sair: desiste sem clicar as cegas e sem comecar a live
+m = Mundo(lambda t: [PT, ELO])
+m.ecra, m.preso = ecras.OUTRO, True
+m.correr()
+assert m.abertos == [] and CENA not in m.accoes and m.accoes[-1] == "PARAR" and any("menu principal" in l for l in m.log), m.log
+
+# ensaio: nunca inicia nem para a live
+m = Mundo(lambda t: [PT] if t < 600 else []).correr(ensaio=True)
+assert m.accoes == [INICIO, CENA, "Stream Ended", "PREENCHER"], m.accoes
+
+# a ligacao cai mesmo antes do fim: espera que volte antes de parar
+m = Mundo(lambda t: [PT] if t < 600 else [])
+paragens, parar = [], m.parar
+m.a_religar = lambda: "Stream Ended" in m.accoes and m.t < fim_da_queda[0]
+fim_da_queda = [0]
+def cena(n):
+    if n == "Stream Ended":
+        fim_da_queda[0] = m.t + 40
+    m.accoes.append(n)
+    m.no_obs = n
+def ao_parar():
+    paragens.append(m.t)
+    parar()
+m.cena, m.parar = cena, ao_parar
+m.correr()
+# a queda deita fora o atraso: o publico precisa de mais 20 s ate voltar a ver, e depois 30 s de cena de fim
+assert len(paragens) == 1 and paragens[0] >= fim_da_queda[0] + 49 and m.log[-1] == "Live terminada.", (paragens, m.log[-3:])
+# com e sem atraso no OBS, o publico ve "Stream Ended" pelo menos 30 s antes de a live parar
+for atraso in (0, 20):
+    m = Mundo(lambda t: [PT] if t < 600 else [])
+    horas = {}
+    m.atraso = lambda a=atraso: a
+    m.cena = lambda n, m=m, h=horas: (h.setdefault(n, m.t), Mundo.cena(m, n))
+    m.parar = lambda m=m, h=horas: (h.setdefault("PARAR", m.t), Mundo.parar(m))
+    m.correr()
+    assert 30 <= horas["PARAR"] - horas["Stream Ended"] - atraso <= 35, horas
+# a ligacao nunca volta: nao fica preso para sempre
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.a_religar = lambda: "Stream Ended" in m.accoes
+m.correr()
+assert m.accoes[-1] == "PARAR" and any("nao estabilizou" in l for l in m.log), m.log[-3:]
+# o OBS diz que ja nao ha live (501), mas continua a mostra-la activa: nao insiste
+m = Mundo(lambda t: [PT] if t < 600 else [])
+class Erro501(Exception):
+    code = 501
+pedidos = []
+def recusa():
+    pedidos.append(m.t)
+    if len(pedidos) > 1:
+        raise Erro501("Request StopStream returned code 501.")
+m.parar = recusa
+m.correr()
+assert len(pedidos) == 2 and "reinicie-o" in m.log[-1], m.log[-3:]
+
+# maximo de jogos: para depois desse, mesmo havendo mais
+m = Mundo(lambda t: [PT, ELO])
+m.maximo = 1
+m.correr()
+assert m.abertos == ["pt"] and m.accoes[-3:] == FIM, (m.abertos, m.accoes)
+
+# o OBS muda de cena sozinho (Automatic Scene Switcher): "Starting soon" e "Stream Ended" sao repostas logo
+m = Mundo(lambda t: [PT] if t < 600 else [])
+abrir, religar, trocas = m.abrir, m.a_religar, []
+def abrir_e_trocar(alvo):
+    abrir(alvo)
+    trocas.append(m.no_obs)
+    m.no_obs = "AoE2DE NO CAM"
+def religar_e_trocar():
+    if m.no_obs == "Stream Ended" and len(trocas) == 1:
+        trocas.append(m.no_obs)
+        m.no_obs = CENA
+        return True
+    return False
+m.abrir, m.a_religar = abrir_e_trocar, religar_e_trocar
+m.correr()
+assert trocas == [INICIO, "Stream Ended"] and m.accoes[:4] == [INICIO, "INICIAR", INICIO, CENA], m.accoes
+assert m.no_obs == "Stream Ended" and sum("repus" in l for l in m.log) == 2, m.log
+
+# a ligacao cai duas vezes a meio de um jogo: conta-as uma vez cada e continua
+m = Mundo(lambda t: [PT] if t < 900 else [])
+m.a_religar = lambda: 300 < m.t < 330 or 500 < m.t < 520
+m.correr()
+assert any("caiu 2 vezes" in l for l in m.log) and m.abertos == ["pt"] and m.accoes[-3:] == FIM, m.log
+
+# cada escolha fica registada com todos os jogos que o site mostrava
+escolhas = [autostream.json.loads(l) for l in (registo.PASTA / "escolhas.jsonl").read_text(encoding="utf-8").splitlines()]
+assert escolhas[0]["escolhido"] == "pt" and [j["id"] for j in escolhas[0]["lista"]] == ["elo", "pt"]
+assert escolhas[1]["escolhido"] == "elo"
+print("ok")

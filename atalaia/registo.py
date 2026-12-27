@@ -1,0 +1,93 @@
+"""Registo de cada jogo, para comparar mais tarde as escolhas da camara com o jogo gravado.
+
+registos/<data>_<jogadores>/ tem:
+  jogo.json       jogadores, mapa, endereco (inclui o id do jogo), configuracao e nome da gravacao do jogo
+  decisoes.jsonl  uma linha por leitura: o que se viu, o que se escolheu e porque
+  <segundos>.jpg  relogio do jogo e minimapa, sempre que a camara muda de assunto ou de sitio
+registos/escolhas.jsonl tem, por cada escolha, a lista de jogos que o site mostrava.
+"""
+import glob
+import json
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+
+PASTA = Path(__file__).resolve().parent.parent / "registos"
+
+
+class Registo:
+    def __init__(self, jogo, endereco, cfg, pasta=PASTA, relogio=time.time):
+        self.relogio, self.inicio = relogio, relogio()
+        nomes = re.sub(r"[^\w-]+", "_", " vs ".join(j["nome"] for j in jogo["jogadores"]))[:60]
+        self.pasta = Path(pasta) / f"{time.strftime('%Y-%m-%d_%H%M%S', time.localtime(self.inicio))}_{nomes}"
+        self.imagens, self.ultima_imagem, self.ultimo = 0, -99, None
+        self.maximo_imagens = cfg["registo"]["imagens_por_jogo"]
+        try:
+            self.pasta.mkdir(parents=True, exist_ok=True)
+            limpar(Path(pasta), cfg["registo"]["jogos_guardados"])
+            dados = dict(inicio=time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(self.inicio)), endereco=endereco, jogo=jogo, config=cfg)
+            (self.pasta / "jogo.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass  # sem disco ou sem permissao: o registo nunca pode parar a live
+
+    def decisao(self, modo, ponto, clique, piscos, regioes, unidades, imagem):
+        """`clique`: True (camara movida), False (CaptureAge nao estava a frente) ou None (ja la estava)."""
+        s = round(self.relogio() - self.inicio, 1)
+        linha = dict(s=s, hora=time.strftime("%H:%M:%S", time.localtime(self.relogio())), modo=modo, ponto=_curto(ponto), clique=clique,
+                     piscos=[_curto(p) for p in piscos], unidades=unidades,
+                     regioes=[dict(batalha=b, unidades=round(u), ponto=_curto(p)) for b, u, p in regioes])
+        novo = (modo, _curto(ponto, 1))
+        try:
+            if novo != self.ultimo and s - self.ultima_imagem >= 3 and self.imagens < self.maximo_imagens:
+                linha["imagem"] = f"{int(s):05}.jpg"
+                imagem().save(self.pasta / linha["imagem"], quality=85)
+                self.ultimo, self.ultima_imagem, self.imagens = novo, s, self.imagens + 1
+            with open(self.pasta / "decisoes.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    def fechar(self, padrao):
+        """Aponta o ficheiro .aoe2record que o jogo gravou desta partida (o que ainda crescia desde que ela abriu)."""
+        try:
+            feitos = gravacoes(padrao, self.inicio)
+            ficheiro = self.pasta / "jogo.json"
+            dados = json.loads(ficheiro.read_text(encoding="utf-8"))
+            dados["fim"] = time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(self.relogio()))
+            dados["gravacao"] = max(feitos)[1] if feitos else None
+            ficheiro.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
+
+def escolha(jogo, lista, feitos, falhas, enderecos):
+    """Junta a registos/escolhas.jsonl todos os jogos que o site mostrava, para se poder conferir a prioridade."""
+    vistos = [dict(id=j["id"], jogadores=[[p["nome"], p["elo"], p["pais"], p["stream"]] for p in j["jogadores"]],
+                   ranked_1v1=j["ranked_1v1"], espera=j["espera"], ja_visto=enderecos.get(j["id"]) in feitos,
+                   falhas=falhas.get(enderecos.get(j["id"]), 0)) for j in lista]
+    linha = dict(hora=time.strftime("%Y-%m-%d %H:%M:%S %z"), escolhido=jogo["id"], lista=vistos)
+    try:
+        PASTA.mkdir(parents=True, exist_ok=True)
+        with open(PASTA / "escolhas.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def gravacoes(padrao, desde):
+    """[(hora, ficheiro)] das gravacoes que o jogo escreveu desde essa hora."""
+    feitas = [(os.path.getmtime(f), f) for f in glob.glob(os.path.expandvars(padrao))]
+    return [f for f in feitas if f[0] >= desde]
+
+
+def limpar(pasta, guardar):
+    """Apaga os registos mais antigos, so os que este programa criou."""
+    nossos = sorted(p for p in pasta.iterdir() if p.is_dir() and re.match(r"\d{4}-\d\d-\d\d_\d{6}_", p.name))
+    for p in nossos[:max(0, len(nossos) - guardar)]:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def _curto(ponto, casas=3):
+    return [round(v, casas) for v in ponto] if ponto else None

@@ -1,0 +1,12 @@
+# pessoal ou gerado: nunca vai para o repositorio
+.venv/
+__pycache__/
+config.json
+autostream.log
+silenciados.json
+parar.txt
+registos/
+noite/
+copias/
+perfil_*/
+*.aoe2record

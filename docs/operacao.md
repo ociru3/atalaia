@@ -1,0 +1,36 @@
+# Operação
+
+## Antes da live
+
+1. Abra o OBS, o CaptureAge e o jogo no menu principal.
+2. Confirme no OBS, em Definições, Stream, um servidor do Restream perto de si ou o Autodetect.
+3. Se a ligação costuma cair, desligue o Stream Delay em Definições, Avançadas. Com ele ligado, o OBS não consegue baixar a qualidade quando a internet falha.
+4. Decida se quer o Automatic Scene Switcher (menu Tools). Ligado, o público vê os menus do jogo entre partidas.
+5. Corra `iniciar.bat`. Se o painel do Restream não ficar preenchido, o programa copia o título e pede-lhe que o cole.
+
+## Durante a live
+
+- O programa usa o rato e põe as janelas à frente. Para usar o PC, carregue em **Ctrl+Alt+P**; a mesma combinação retoma. Ao fim de 10 minutos sem ninguém mexer no PC, retoma sozinho.
+- O microfone e o som do Discord ficam sem som e são repostos no fim.
+- Para limitar o número de partidas, mude `limites.jogos_maximos` em `config.json` antes de começar.
+
+## Fim da live
+
+1. Muda para "Stream Ended".
+2. Preenche a descrição com os jogos e carrega em Update, o que altera o YouTube e a Twitch.
+3. Espera que o público veja a cena de fim: o atraso do OBS mais 30 segundos. Se a ligação cair, a contagem recomeça.
+4. Pára a live.
+
+Fechar a janela, Ctrl+C ou criar o ficheiro `parar.txt` param só o programa. A live continua no OBS.
+
+## Quando algo falha
+
+| Mensagem no registo | O que fazer |
+| --- | --- |
+| A sessão pode ter expirado | Corra `instalar.bat` outra vez, ou `python atalaia/autostream.py entrar` |
+| Painel não actualizado | Maximize o OBS. Se continuar, corra `calibrar_painel.bat` |
+| Não consegui trazer o CaptureAge | Feche a janela que o tapa. O registo diz qual é o programa |
+| A ligação ao Restream caiu | Mude de servidor no OBS |
+| A live pode continuar ligada | Pare-a no OBS e confirme no YouTube e na Twitch |
+
+O registo geral fica em `autostream.log`. Cada partida tem uma pasta em `registos/`.

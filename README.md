@@ -1,0 +1,65 @@
+# Atalaia
+
+Realizador automático de lives de **Age of Empires II: Definitive Edition**. Escolhe uma partida 1v1 ranked, abre-a no jogo, segue-a no CaptureAge, transmite-a pelo OBS e, quando acaba, passa à seguinte.
+
+Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de onde se avistava o inimigo.
+
+**Versão actual:** 1.0 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
+
+## O que faz
+
+1. Lê a lista de partidas em directo no [aoe2recs.com](https://aoe2recs.com/) e escolhe uma: só 1v1 ranked, com um jogador que não esteja em stream, por ordem Portugal, Brasil e maior Elo.
+2. Mostra a cena "Starting soon", inicia a live e abre a partida.
+3. Aponta a câmara do CaptureAge para onde há ataques. Sem ataques, segue o movimento das tropas ou a economia do jogador escolhido.
+4. Quando o CaptureAge mostra o resultado, escolhe outra partida.
+5. Sem mais partidas, mostra "Stream Ended", preenche a descrição com todos os jogos e só depois pára a live.
+
+## Requisitos
+
+- Windows com ecrã de 2560x1440
+- Python 3 e Google Chrome
+- Age of Empires II: DE (testado na versão Xbox) e CaptureAge
+- OBS Studio com o WebSocket ligado e o painel "Stream Information" do Restream
+- Conta Steam ou Xbox para entrar no aoe2recs.com
+
+## Instalar
+
+1. Descarregue esta pasta para o PC.
+2. Corra `instalar.bat` e inicie sessão no aoe2recs.com na janela do Chrome que se abre.
+3. No OBS, crie as cenas "Starting soon", "Main Scene NO CAM" e "Stream Ended", ou ponha os nomes das suas em `config.json`.
+4. Corra `ensaio.bat` com a live desligada. Faz tudo menos iniciar a transmissão.
+
+O `config.json` é criado a partir de `config.exemplo.json` na primeira utilização. Veja todas as opções em [docs/configuracao.md](docs/configuracao.md).
+
+## Usar
+
+| Ficheiro | Para que serve |
+| --- | --- |
+| `iniciar.bat` | Live a sério |
+| `ensaio.bat` | Tudo menos a transmissão; pára ao fim de 2 partidas |
+| `listar.bat` | Mostra as partidas e qual seria escolhida |
+| `calibrar_painel.bat` | Grava onde ficam os campos do Restream no OBS |
+| `noite.bat` | Corre ensaios seguidos, sem ninguém ao PC |
+
+Durante a live, **Ctrl+Alt+P** pausa e retoma o programa para poder usar o PC. Fechar o programa não pára a live no OBS.
+
+## Documentação
+
+- [Operação](docs/operacao.md): antes, durante e depois da live, e o que fazer quando algo falha
+- [Configuração](docs/configuracao.md): todas as opções
+- [Arquitectura](docs/arquitectura.md): como o programa está organizado e como decide
+- [Roteiro](docs/roteiro.md): melhorias para as próximas versões
+
+## Testes
+
+Correm sem jogo, OBS nem browser:
+
+```
+python testes/teste_minimapa.py
+python testes/teste_restream.py
+python testes/teste_fluxo.py
+```
+
+## Privacidade
+
+O repositório não inclui palavras-passe, sessões nem registos. A palavra-passe do OBS é lida do próprio OBS quando o programa arranca, e a sessão do aoe2recs fica num perfil do Chrome só deste programa, fora desta pasta.
