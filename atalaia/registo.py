@@ -4,6 +4,7 @@ registos/<data>_<jogadores>/ tem:
   jogo.json       jogadores, mapa, endereco (inclui o id do jogo), configuracao e nome da gravacao do jogo
   decisoes.jsonl  uma linha por leitura: o que se viu, o que se escolheu e porque
   <segundos>.jpg  relogio do jogo e minimapa, sempre que a camara muda de assunto ou de sitio
+registos/live.json existe enquanto ha uma live no ar.
 registos/escolhas.jsonl tem, por cada escolha, a lista de jogos que o site mostrava.
 """
 import glob
@@ -73,6 +74,47 @@ def escolha(jogo, lista, feitos, falhas, enderecos):
         PASTA.mkdir(parents=True, exist_ok=True)
         with open(PASTA / "escolhas.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def live_comecou(agora=None):
+    """Guarda a hora de inicio: se o programa parar a meio, a live retomada sabe desde quando esta no ar."""
+    agora = agora or time.time()
+    _guardar_live(dict(inicio=agora, visto=agora))
+
+
+def live_continua():
+    d = _ler_live()
+    if d:
+        _guardar_live(dict(d, visto=time.time()))
+
+
+def live_acabou():
+    try:
+        (PASTA / "live.json").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def live_em_curso(agora):
+    """Hora de inicio da live que ficou no ar, ou None se o registo ja e antigo."""
+    d = _ler_live()
+    return d["inicio"] if d and 0 <= agora - d["visto"] < 3 * 3600 else None
+
+
+def _ler_live():
+    try:
+        d = json.loads((PASTA / "live.json").read_text(encoding="utf-8"))
+        return d if d["inicio"] <= d["visto"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _guardar_live(d):
+    try:
+        PASTA.mkdir(parents=True, exist_ok=True)
+        (PASTA / "live.json").write_text(json.dumps(d), encoding="utf-8")
     except OSError:
         pass
 

@@ -10,6 +10,10 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `obs.segundos_da_cena_fim` | Tempo que o público vê a cena de fim, além do atraso do OBS |
 | `obs.silenciar` | Fontes de som desligadas durante a live |
 | `paises_prioritarios` | Códigos dos países, por ordem de preferência |
+| `cla.nome` | Clã com prioridade; vazio desliga |
+| `cla.seguidos` | Jogos do clã seguidos antes de um da lista geral |
+| `cla.segundos_ate_abrir` | Idade a partir da qual uma partida do clã abre a espectadores |
+| `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |
 | `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
@@ -28,5 +32,5 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `limites.jogos_no_ensaio` | Partidas até o ensaio parar sozinho |
 | `limites.sem_jogos` | Leituras seguidas sem partidas antes de fechar a live |
 | `limites.erros`, `nao_abriu` | Falhas seguidas antes de fechar a live |
-| `limites.segundos_por_prioritario` | Quanto esperar por um jogo de um país prioritário que ainda não abriu a espectadores; 0 desliga |
+| `limites.segundos_por_prioritario` | Quanto esperar por um jogo do clã, de um país prioritário ou sem stream que ainda não abriu a espectadores; 0 desliga |
 | `restream` | Posição dos campos do painel, texto base e tamanho máximo da descrição |

@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.0.3"
+VERSAO = "1.1"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -40,9 +40,11 @@ class LiveDesligada(Exception):
 
 
 class Realizador:
-    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic):
+    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None):
         self.cfg, self.recs, self.obs, self.jan, self.abrir = cfg, recs, obs, janelas, abrir
         self.ensaio, self._dormir, self.agora = ensaio, dormir, agora
+        self.cla, self.cla_seguidos, self.cla_mudo = cla, 0, False  # jogos do cla mostrados de seguida
+        self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
         self.feitos = set()
@@ -300,7 +302,7 @@ class Realizador:
                 controlo = self.agora()
                 if self.no_ar and not self.obs.em_directo():
                     raise LiveDesligada
-                lista = self.recs.jogos()
+                lista = None if do_cla(jogo) else self.recs.jogos()
                 if lista is not None:
                     na_lista = any(j["id"] == jogo["id"] for j in lista)
             # Outra janela a tapar o CaptureAge: volta a po-lo a frente (Ctrl+Alt+P para usar o PC).
@@ -368,6 +370,13 @@ class Realizador:
         log("Tempo maximo do jogo atingido.")
 
     def terminar(self):
+        try:
+            self._terminar()
+        finally:
+            if not self.ensaio:
+                registo.live_acabou()
+
+    def _terminar(self):
         """Primeiro a cena de fim, depois a descricao com os jogos, e so entao parar a live."""
         o = self.cfg["obs"]
         try:
@@ -432,18 +441,50 @@ class Realizador:
         log("A ligacao nao estabilizou em 5 minutos; paro a live assim mesmo.")
 
     def vale_a_pena_esperar(self, lista, pronto):
-        """Um jogo de um pais prioritario, melhor do que o que ja esta pronto, abre a espectadores dentro de momentos."""
+        """Um jogo de maior prioridade do que o que ja esta pronto (pais, ou sem stream) abre a espectadores dentro de momentos."""
         paises = self.cfg["paises_prioritarios"]
-        melhor = escolha.pais(pronto, paises)
-        for j in lista:
-            if j["espera"] and escolha.pais(j, paises) < melhor:
-                desde = self.a_abrir.setdefault(j["id"], self.agora())
-                if self.agora() - desde < self.cfg["limites"].get("segundos_por_prioritario", 180):
-                    return True
-        return False
+        melhor = escolha.grupo(pronto, paises)
+        return any([self.quase_a_abrir(j) for j in lista if j["espera"] and escolha.grupo(j, paises) < melhor])
+
+    def quase_a_abrir(self, jogo):
+        """Ainda nao se esperou demasiado por este jogo."""
+        desde = self.a_abrir.setdefault(jogo["id"], self.agora())
+        return self.agora() - desde < self.cfg["limites"].get("segundos_por_prioritario", 180)
 
     def proximo(self):
-        """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'."""
+        """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'.
+
+        Ciclo: ate `cla.seguidos` jogos do cla e depois um da lista de espectadores. Quem nao tem jogo cede a vez.
+        """
+        vez_do_cla = self.cla and self.cla_seguidos < self.cfg["cla"]["seguidos"]
+        achado = self.proximo_do_cla() if vez_do_cla else None
+        if achado:
+            return achado
+        achado = self.proximo_da_lista()
+        if achado[0] in ("vazio", "erro") and self.cla and not vez_do_cla:
+            return self.proximo_do_cla() or achado
+        return achado
+
+    def proximo_do_cla(self):
+        """Como proximo(), ou None se o cla nao tem nenhum 1v1 para mostrar."""
+        jogos = self.cla.jogos()
+        if (jogos is None) != self.cla_mudo:
+            self.cla_mudo = jogos is None
+            log("Nao consegui ler os jogos do cla; sigo com a lista de espectadores." if self.cla_mudo else "Ja consigo ler os jogos do cla.")
+        enderecos = {j["id"]: e for j, e in jogos or []}
+        lista = [j for j in escolha.ordenar([j for j, _ in jogos or []], self.cfg["paises_prioritarios"])
+                 if enderecos[j["id"]] not in self.feitos and not self.falhas.get(enderecos[j["id"]])]
+        pronto = next((j for j in lista if not j["espera"]), None)
+        if pronto:
+            self.lista = lista
+            self.enderecos[pronto["id"]] = enderecos[pronto["id"]]
+            return "jogo", pronto, enderecos[pronto["id"]]
+        if any([self.quase_a_abrir(j) for j in lista]):
+            return "espera", None, None
+        return None
+
+    def proximo_da_lista(self):
+        """O melhor jogo do aoe2recs.com."""
         lista = self.recs.jogos(recarregar=True)
         if lista is None:
             log("Nao consegui ler o aoe2recs.com.")
@@ -494,7 +535,14 @@ class Realizador:
             if not self.obs.em_directo():
                 raise RuntimeError("o OBS nao conseguiu iniciar a live")
             log("Live iniciada.")
+            registo.live_comecou()
+        if self.zero is None:
+            self.zero = self.agora() - self.obs.segundos_no_ar()
         self.no_ar = True
+
+    def segundos_na_live(self):
+        """O contador do OBS volta a zero quando a ligacao cai: conta-se desde o inicio da live."""
+        return self.obs.segundos_no_ar() if self.zero is None else self.agora() - self.zero
 
     def descricao(self):
         p = self.cfg["restream"]
@@ -506,15 +554,21 @@ class Realizador:
         self.listados.add(endereco)
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         outro = next(j for j in jogo["jogadores"] if j is not alvo)
-        segundos = self.obs.segundos_no_ar() if segundos is None else segundos
+        segundos = self.segundos_na_live() if segundos is None else segundos
         self.historico.append((segundos, f"{alvo['nome']} vs {outro['nome']}", jogo["mapa"]))
+
+    def contar(self, jogo):
+        """Conta os jogos do cla seguidos, para o ciclo de proximo()."""
+        self.cla_seguidos = self.cla_seguidos + 1 if do_cla(jogo) else 0
 
     def retomar_live(self, pasta=None, relogio=time.time):
         """A live ja estava no ar: recupera dos registos os jogos que ela ja mostrou, para a descricao final."""
         try:
-            inicio = relogio() - self.obs.segundos_no_ar()
+            inicio = registo.live_em_curso(relogio()) or relogio() - self.obs.segundos_no_ar()
+            self.zero = self.agora() - (relogio() - inicio)
             for hora, endereco, jogo, acabou in registo.desde(inicio, pasta or registo.PASTA):
                 self.registar(jogo, endereco, hora - inicio)
+                self.contar(jogo)
                 if acabou:
                     self.feitos.add(endereco)
             log(f"Live retomada: {len(self.historico)} jogos anteriores entram na descricao final.")
@@ -531,7 +585,7 @@ class Realizador:
                 estado, jogo, alvo = self.proximo()
                 if estado == "vazio":
                     vazias += 1
-                    log(f"Sem jogos 1v1 ranked com jogador offline ({vazias}/{lim['sem_jogos']}).")
+                    log(f"Sem jogos 1v1 ranked ({vazias}/{lim['sem_jogos']}).")
                 elif estado == "erro":
                     erros += 1
                 elif estado == "espera":
@@ -558,12 +612,15 @@ class Realizador:
                 self.por_cena(self.cfg["obs"]["cena_jogo"])
                 self.dormir(2)  # o OBS so capta o CaptureAge com a cena activa
                 self.registar(jogo, alvo)
+                self.contar(jogo)
+                registo.live_continua()
                 self.acompanhar(jogo, alvo)
                 erros = 0
                 if lim["jogos_maximos"] and len(self.historico) >= lim["jogos_maximos"]:
                     log(f"Chegou ao maximo de {lim['jogos_maximos']} jogos.")
                     return self.terminar()
             except LiveDesligada:
+                registo.live_acabou()
                 log("Descricao, se a quiser colar:\n" + self.descricao())
                 return log("A live foi parada no OBS; o programa termina aqui.")
             except Exception as e:
@@ -572,6 +629,10 @@ class Realizador:
                 if erros >= lim["erros"]:
                     return self.terminar()
                 self.dormir(30)
+
+
+def do_cla(jogo):
+    return any(j.get("cla") for j in jogo["jogadores"])
 
 
 def cores_do_jogo(jogo):
@@ -592,6 +653,7 @@ def _junto(a, b):
 
 
 def main():
+    import cla as clas
     import fontes
     import janelas
     sys.stdout.reconfigure(errors="replace")  # nomes em chines, etc.
@@ -613,12 +675,18 @@ def main():
         print("Gravado.")
         return
 
+    cla = clas.Cla(cfg["cla"]) if cfg.get("cla", {}).get("nome") else None
     recs = fontes.Recs(cfg["paises_prioritarios"])
     try:
         if modo == "entrar":
             pedir_sessao(recs)
             return
         if modo == "listar":
+            if cla:
+                do_seu = cla.jogos()
+                print(f"Cla {cfg['cla']['nome']}: " + ("nao respondeu" if do_seu is None else f"{len(cla.membros())} membros, {len(do_seu)} jogos 1v1 ranked"))
+                for j, _ in do_seu or []:
+                    print(" - " + " vs ".join(f"{p['nome']} {p['elo']}" for p in j["jogadores"]) + (" (ainda nao abriu)" if j["espera"] else ""))
             jogos = recs.jogos() or []
             servem = escolha.ordenar(jogos, cfg["paises_prioritarios"])
             for titulo, grupo in (("Servem, por ordem:", servem), ("Excluidos:", [j for j in jogos if j not in servem])):
@@ -662,7 +730,7 @@ def main():
         print("Para usar o PC: Ctrl+Alt+P pausa e retoma.")
         try:
             obs.silenciar()
-            realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio")
+            realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio", cla=cla)
             realizador.titulo = None if em_directo else titulo
             if em_directo:
                 realizador.retomar_live()

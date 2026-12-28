@@ -39,10 +39,11 @@ MONOZ = G("monoz", J("Monoz", "", 2788, 1), J("Chart", "", 2691, 2))
 KASVA = G("kasva", J("Kasva", "", 2741, 2), J("FreakinAndy", "", 2863, 3, True))
 STREAM = G("stream", J("A", "pt", 2900, 1, True), J("B", "br", 2800, 2, True))
 ids = lambda l: [j["id"] for j in escolha.ordenar(l, P)]
-assert ids([KASVA, PT_FFA, STREAM, MONOZ, FALCAO]) == ["falcao", "monoz", "kasva"]
+assert ids([KASVA, PT_FFA, STREAM, MONOZ, FALCAO]) == ["falcao", "monoz", "kasva", "stream"]  # os dois em stream: so no fim
 assert ids([ELO, BR, PT]) == ["pt", "br", "elo"]
 assert escolha.jogador_a_seguir(KASVA, P)["nome"] == "Kasva"
 assert escolha.jogador_a_seguir(PT, P)["nome"] == "Greed"
+assert escolha.jogador_a_seguir(STREAM, P)["nome"] == "A"
 
 hoje = datetime.date(2026, 12, 27)
 nomes = [nome_live.nome(hoje + datetime.timedelta(i)) for i in range(len(nome_live.CITACOES))]
@@ -252,6 +253,50 @@ assert m.abertos == ["br"] and not any("quase a abrir" in l for l in m.log[:3]),
 m = Mundo(lambda t: [BR, dict(FALCAO, espera=True)] if t < 600 else []).correr()
 assert m.abertos[0] == "br", m.abertos
 
+# os dois jogadores em stream: so se nao houver mais nada, nem quase a abrir
+m = Mundo(lambda t: [STREAM, ELO] if t < 600 else [STREAM] if t < 1500 else []).correr()
+assert m.abertos == ["elo", "stream"], m.abertos
+m = Mundo(lambda t: [STREAM, dict(ELO, espera=t < 120)] if t < 600 else []).correr()
+assert m.abertos == ["elo"], m.abertos
+
+
+# cla: ciclo de 2 jogos do cla e 1 da lista
+class ClaFalso:
+    """`plano(t)` da os ids dos jogos do cla; "?x" ainda nao abriu; None: o site nao respondeu."""
+    def __init__(self, m, plano): self.m, self.plano = m, plano
+
+    def jogos(self):
+        nomes = self.plano(self.m.t)
+        return None if nomes is None else [
+            (dict(G("cla " + n.strip("?"), dict(J(n.strip("?"), "", 900, 1), cla=True), J("Alto" + n.strip("?"), "pt", 2000, 2)), espera=n[0] == "?"),
+             "aoe2de://1/" + n.strip("?")) for n in nomes]
+
+
+def com_cla(plano, plano_cla, fim=9000):
+    m = Mundo(lambda t: plano(t) if t < fim else [])
+    return m.correr(cla=ClaFalso(m, lambda t: plano_cla(t) if t < fim else []))
+
+
+varios = [dict(ELO, id=f"e{i}") for i in range(20)]
+m = com_cla(lambda t: varios, lambda t: ["c1", "c2", "c3", "c4", "c5"], 12000)
+assert m.abertos[:7] == ["c1", "c2", "e0", "c3", "c4", "e1", "c5"], m.abertos
+assert m.abertos[7:9] == ["e2", "e3"], m.abertos  # o cla ficou sem jogos: segue a lista
+assert "c1 vs Altoc1" in m.texto, m.texto  # segue o membro do cla, mesmo com um portugues do outro lado
+# a lista esta vazia na vez dela: continua com o cla
+m = com_cla(lambda t: [], lambda t: ["c1", "c2", "c3"])
+assert m.abertos == ["c1", "c2", "c3"] and m.accoes[-3:] == FIM, m.abertos
+# um jogo do cla quase a abrir vale a espera, mas nao mais de 3 minutos
+m = com_cla(lambda t: [ELO], lambda t: ["?c1"] if t < 100 else ["c1"])
+assert m.abertos == ["c1", "elo"], m.abertos
+m = com_cla(lambda t: [ELO], lambda t: ["?c1"])
+assert m.abertos == ["elo"], m.abertos
+# um jogo do cla que nao abre: passa a outro; o site do cla em baixo: segue a lista e avisa uma vez
+m = Mundo(lambda t: [ELO] if t < 3000 else [], abre=("elo",))
+m.correr(cla=ClaFalso(m, lambda t: ["c1"] if t < 3000 else []))
+assert m.abertos == ["c1", "elo"], m.abertos
+m = com_cla(lambda t: varios[:3], lambda t: None)
+assert m.abertos == ["e0", "e1", "e2"] and sum("jogos do cla" in l for l in m.log) <= 2, (m.abertos, m.log)
+
 # um jogo que nao abre: tenta os outros primeiro e nao fica preso nele
 m = Mundo(lambda t: [PT, ELO] if t < 2500 else [], abre=("elo",)).correr()
 assert m.abertos[:2] == ["pt", "elo"] and m.abertos.count("pt") <= 2 and m.accoes[-3:] == FIM, m.abertos
@@ -323,7 +368,7 @@ m.correr()
 assert m.abertos == ["pt"], m.abertos
 
 # so ha jogos que nao servem: conta como falta de jogos
-m = Mundo(lambda t: [PT_FFA, STREAM]).correr()
+m = Mundo(lambda t: [PT_FFA]).correr()
 assert m.abertos == [] and "INICIAR" not in m.accoes and "PARAR" not in m.accoes, m.accoes
 
 # CaptureAge fechado: o programa abre-o uma vez e tra-lo para a frente
@@ -496,6 +541,16 @@ r = autostream.Realizador(autostream.json.loads((RAIZ / "config.exemplo.json").r
 r.retomar_live(antes, lambda: 1_002_000)
 assert r.historico == [(100, "Monoz vs Chart", "Arabia"), (1000, "Falcao vs ChossMx", "Arabia")], (r.historico, m.log)
 assert r.feitos == {"aoe2de://1/monoz"}  # o interrompido ainda pode voltar a ser mostrado
+assert round(r.segundos_na_live()) == 2000 and r.cla_seguidos == 0
+# o OBS volta a contar do zero depois de uma queda: vale a hora guardada quando a live comecou
+m.segundos_no_ar = lambda: 5
+registo._guardar_live(dict(inicio=1_000_000, visto=1_001_000))
+r2 = autostream.Realizador(r.cfg, m, m, m.jan, m.abrir, m, agora=lambda: 50)
+r2.retomar_live(antes, lambda: 1_002_000)
+assert r2.historico == r.historico and r2.segundos_na_live() == 2000, r2.historico
+assert registo.live_em_curso(1_020_000) is None  # registo antigo: nao e esta live
+registo.live_acabou()
+assert registo.live_em_curso(1_002_000) is None
 r.registar(FALCAO, "aoe2de://1/falcao")
 r.registar(PT, "aoe2de://1/pt")
 assert [n for _, n, _ in r.historico] == ["Monoz vs Chart", "Falcao vs ChossMx", "Greed vs X"], r.historico

@@ -5,6 +5,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Ficheiro | Função |
 | --- | --- |
 | `atalaia/autostream.py` | Fluxo da live: escolher, abrir, acompanhar, passar à seguinte e fechar |
+| `atalaia/cla.py` | Partidas a decorrer dos membros do clã |
 | `atalaia/escolha.py` | Regras de escolha da partida e do jogador a seguir |
 | `atalaia/minimapa.py` | Leitura do minimapa: piscos, movimento e bases |
 | `atalaia/ecras.py` | Reconhece os ecrãs do jogo, o resultado e a velocidade do CaptureAge |

@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.1 (28/12/2026)
+
+- Clã com prioridade: antes de cada escolha, o programa procura um 1v1 ranked a decorrer de um membro do clã MZEmp, na API pública do aoe2companion.com. Ciclo de 2 jogos do clã e 1 da lista do aoe2recs. Quem não tem jogo cede a vez.
+- Num jogo do clã, a câmara segue o membro do clã
+- Quando não há jogos sem stream, escolhe 1v1 com os dois jogadores em stream, em vez de fechar a live
+- Os tempos da descrição contam desde o início da live, mesmo que a ligação ao Restream caia. Até aqui voltavam a zero, e uma live retomada depois de uma queda perdia os jogos anteriores.
+
+A live de 28/12 provou o fecho completo: "Stream Ended", descrição, Update, espera e só depois o fim da stream. O ciclo do clã ainda não foi visto numa live.
+
 ## 1.0.3 (28/12/2026)
 
 - Jogos de portugueses e brasileiros acabados de começar: só abrem a espectadores cerca de 2 minutos depois, e o programa escolhia outro jogo entretanto. Aconteceu 4 vezes em 27 escolhas na live de 28/12. Agora espera até 3 minutos por eles (`limites.segundos_por_prioritario`).

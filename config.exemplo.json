@@ -15,6 +15,12 @@
     "pt",
     "br"
   ],
+  "cla": {
+    "nome": "MZEmp",
+    "seguidos": 2,
+    "segundos_ate_abrir": 150,
+    "minutos_maximos": 120
+  },
   "minimapa": {
     "x0": 0.38,
     "y0": 0.785,

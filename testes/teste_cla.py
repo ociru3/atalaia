@@ -1,0 +1,66 @@
+"""Testa a leitura dos jogos do cla com respostas falsas do aoe2companion."""
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "atalaia"))
+
+import cla
+
+AGORA = datetime.fromisoformat("2026-12-28T10:00:00+00:00").timestamp()
+CFG = dict(nome="MZEmp", seguidos=2, segundos_ate_abrir=150, minutos_maximos=120)
+pedidos = []
+
+
+def P(i, nome, elo=1000): return dict(profileId=i, name=nome, rating=elo, color=i % 8 + 1, country="mz")
+
+
+def M(i, hora, *pessoas, fim=None, tipo="rm_1v1", **k):
+    return dict(matchId=i, started=f"2026-12-28T{hora}.000Z", finished=fim, leaderboardId=tipo, mapName="Arabia",
+                teams=[dict(teamId=n, players=[p]) for n, p in enumerate(pessoas)], **k)
+
+
+ANA, RUI, ZE, FORA = P(1, "Ana"), P(2, "Rui", None), P(3, "Ze"), P(99, "Fora", 1500)
+partidas = [
+    M(10, "09:40:00", FORA, ANA),
+    M(11, "09:59:00", RUI, FORA),                       # comecou ha 1 minuto
+    M(12, "09:10:00", ANA, FORA),                       # sem fim, mas a Ana ja joga outra
+    M(13, "09:30:00", ZE, FORA, fim="2026-12-28T09:50:00.000Z"),
+    M(14, "09:00:00", ZE, FORA),                        # antiga
+]
+
+
+def buscar(caminho, parametros):
+    pedidos.append(caminho)
+    if caminho == "profiles":
+        pagina = parametros["page"]
+        return dict(profiles=[dict(profileId=pagina, clan="MZEmp"), dict(profileId=50 + pagina, clan="mzemp2")], hasMore=pagina < 3)
+    assert parametros["profile_ids"] == "1,2,3"
+    return dict(matches=partidas)
+
+
+c = cla.Cla(CFG, buscar, lambda: AGORA)
+jogos = c.jogos()
+assert sorted(e for _, e in jogos) == ["aoe2de://1/10", "aoe2de://1/11"], jogos
+por = {e[-2:]: j for j, e in jogos}
+assert not por["10"]["espera"] and por["11"]["espera"]
+assert [(j["nome"], j["cla"]) for j in por["10"]["jogadores"]] == [("Fora", False), ("Ana", True)]
+assert por["11"]["jogadores"][0]["elo"] == 0  # sem Elo conhecido
+c.jogos()
+assert pedidos == ["profiles"] * 3 + ["matches"] * 2  # os membros so se leem uma vez
+
+# equipas, sem ranking, demasiado antigas ou abandonadas: nao servem
+for m in (M(20, "09:40:00", ANA, FORA, RUI, ZE), M(21, "09:40:00", ANA, FORA, tipo="unranked"),
+          M(22, "07:00:00", ANA, FORA), M(23, "09:40:00", ANA, FORA, abandoned=True)):
+    partidas[:] = [m]
+    assert c.jogos() == [], m
+
+
+def falha(*a):
+    raise OSError("sem rede")
+
+
+assert cla.Cla(CFG, falha).jogos() is None
+c.buscar = lambda *a: {"erro": 1}
+assert c.jogos() is None
+print("ok")
