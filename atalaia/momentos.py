@@ -6,6 +6,9 @@ import ecras
 from castelos import Castelos
 
 CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
+CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
+QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
+SEM_IDADE = 1200     # segundos de jogo; ate aqui, um brasao que nao se leu nao impede o aviso de Castle
 PRIMEIRO_CASTELO = 780  # segundos de jogo; nas partidas gravadas o primeiro foi mandado construir aos 855
 SALTO_MAXIMO = 8     # segundos de jogo entre leituras: mais do que isso e o CaptureAge a acelerar
 MORTOS_DE_UMA_VEZ = 6
@@ -16,7 +19,12 @@ CONFIRMAR_ALDEAO = 10  # segundos de jogo: um aldeao que se esconde no Town Cent
 class Momentos:
     """Um por partida. `ver` devolve os momentos novos desta leitura."""
 
-    def __init__(self):
+    def __init__(self, quase=None):
+        self.quase = {**QUASE, **(quase or {})}
+        self.avisados = set()              # cada aviso, uma vez por partida: e para o primeiro que la chega
+        self.idade = 0                     # a maior que ja se viu a qualquer dos dois
+        self.tinha = [None, None]          # (comida, ouro) na ultima leitura boa de cada jogador
+        self.recursos = []                 # [(comida, ouro, idade)] nesta leitura
         self.castelos = Castelos()
         self.avisou = False                # um erro repetido so se escreve uma vez no log
         self.relogio = None
@@ -28,7 +36,7 @@ class Momentos:
 
     def ver(self, ecra, mapa, px, cores, relogio, agora):
         """`mapa`: o minimapa em tamanho real. Sem relogio, ou com ele parado, nada se conclui."""
-        self.lidas = [None, None]
+        self.lidas, self.recursos = [None, None], []
         if relogio is None or relogio == self.relogio:
             return []
         self.relogio = relogio
@@ -44,7 +52,32 @@ class Momentos:
                     achados.append(MANGONEL)
                 if self._javali(lado, antes):
                     achados.append(JAVALI)
-        return achados
+        return achados + self._avisos(ecra)
+
+    def _avisos(self, ecra):
+        """O primeiro jogador que junta quase o preco da idade seguinte.
+
+        Entre os 700 de comida e o clique podem passar so 7 segundos de jogo, por isso nao se espera por outra
+        leitura: basta que a anterior ja andasse perto, senao e um algarismo mal lido.
+        """
+        self.recursos = ecras.recursos(ecra)
+        self.idade = max([self.idade] + [idade or 0 for _, _, idade in self.recursos])
+        novos = []
+        for lado, (comida, ouro, idade) in enumerate(self.recursos):
+            if None in (comida, ouro):
+                continue
+            antes, self.tinha[lado], aviso = self.tinha[lado], (comida, ouro), None
+            if self.idade < 3 and (idade or self.relogio < SEM_IDADE):
+                aviso = CASTLE
+            elif self.idade == 3 and idade == 3:
+                aviso = IMPERIAL
+            if not aviso or aviso in self.avisados or not antes:
+                continue
+            preco = self.quase[aviso]["comida"], self.quase[aviso]["ouro"]
+            if comida > preco[0] and ouro > preco[1] and antes[0] > .6 * preco[0] and antes[1] > .6 * preco[1]:
+                self.avisados.add(aviso)
+                novos.append(aviso)
+        return novos
 
     @staticmethod
     def _perdidas(antes, agora):

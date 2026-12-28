@@ -206,8 +206,27 @@ _TONS = {n: bytes(17 * int(c, 16) for c in h) for n, h in zip("0123456789", (
     "27cddb527dddddd7bdb33cdbcd9009dddd9019ddcdc43cdd5ddddbdd357759dd66531bdc44248dd75ddddd914dddc724"))}
 
 
-def _numero(img, x0, y0, x1, y1):
-    """O numero claro sobre escuro num rectangulo (pixeis de uma janela de 2560x1440), ou None."""
+def _algarismos(parte, a, b):
+    """(erro, texto) do que esta entre as colunas `a` e `b`; dois algarismos encostados separam-se onde ambos se leem melhor."""
+    if b - a > 40:
+        return None  # e terreno claro, nao um numero
+    if b - a > 12:
+        cortes = [(_algarismos(parte, a, x - 1), _algarismos(parte, x, b)) for x in range(a + 6, min(a + 13, b - 4))]
+        return min(((max(um[0], resto[0]), um[1] + resto[1]) for um, resto in cortes if um and resto), default=None)
+    p, h = parte.load(), parte.height
+    ys = [y for y in range(h) if max(p[x, y] for x in range(a, b + 1)) > 125]
+    if not ys or not 15 <= ys[-1] - ys[0] + 1 <= 19 or not 6 <= b - a + 1 <= 12:
+        return None
+    visto = parte.crop((a, ys[0], b + 1, ys[-1] + 1)).resize((8, 12), Image.BOX).tobytes()
+    (erro, n), (outro, _) = sorted((sum(abs(i - j) for i, j in zip(visto, certo)) / 96, n) for n, certo in _TONS.items())[:2]
+    return (erro, n) if erro <= 52 and outro - erro >= 8 else None
+
+
+def _numero(img, x0, y0, x1, y1, milhares=False):
+    """O numero claro sobre escuro num rectangulo (pixeis de uma janela de 2560x1440), ou None.
+
+    `milhares`: aceita tambem "1234" e "2.7k", que e como o CaptureAge escreve os numeros grandes.
+    """
     ex, ey = img.width / 2560, img.height / 1440
     parte = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("L")
     if parte.size != (x1 - x0, y1 - y0):
@@ -215,23 +234,17 @@ def _numero(img, x0, y0, x1, y1):
     w, h = parte.size
     p, texto = parte.load(), ""
     colunas = _faixas([x for x in range(w) if max(p[x, y] for y in range(h)) > 125], 1)
-    for a, b in list(colunas):
-        if b - a > 13:  # dois algarismos encostados: separa-os na coluna mais escura do meio
-            meio = min(range(a + 7, b - 6), key=lambda x: sum(p[x, y] for y in range(h)), default=None)
-            if meio is None:
-                return None
-            n = colunas.index([a, b])
-            colunas[n:n + 1] = [[a, meio - 1], [meio, b]]
     for a, b in colunas:
-        ys = [y for y in range(h) if max(p[x, y] for x in range(a, b + 1)) > 125]
-        if not ys or not 15 <= ys[-1] - ys[0] + 1 <= 19 or not 6 <= b - a + 1 <= 12:
-            return None
-        visto = parte.crop((a, ys[0], b + 1, ys[-1] + 1)).resize((8, 12), Image.BOX).tobytes()
-        (erro, n), (outro, _) = sorted((sum(abs(i - j) for i, j in zip(visto, certo)) / 96, n) for n, certo in _TONS.items())[:2]
-        if erro > 52 or outro - erro < 8:
-            return None
-        texto += n
-    return int(texto) if 1 <= len(texto) <= 3 else None
+        if milhares and texto and b - a <= 5 and max(p[x, y] for x in range(a, b + 1) for y in range(h // 2)) <= 125:
+            texto += "."
+        elif "." in texto[:-1] and [a, b] == colunas[-1]:
+            return round(float(texto) * 1000) if texto.count(".") == 1 else None  # o ultimo sinal e o "k"
+        else:
+            lido = _algarismos(parte, a, b)
+            if not lido:
+                return None
+            texto += lido[1]
+    return int(texto) if texto.isdigit() and len(texto) <= (4 if milhares else 3) else None
 
 
 # Topo do CaptureAge, jogador da esquerda e da direita: populacao, tropas (espadas) e aldeoes (ferramentas)
@@ -250,6 +263,30 @@ def contas(img):
         certo = None not in (populacao, tropas, aldeoes) and populacao == tropas + aldeoes
         lidas.append((tropas, aldeoes) if certo else None)
     return lidas
+
+
+# Fila de cima, por jogador: comida, ouro e o brasao com a idade em numeracao romana
+_RECURSOS = [((432, 1, 500, 28), (558, 1, 626, 28), 787), ((1977, 1, 2045, 28), (2103, 1, 2171, 28), 1733)]
+
+
+def _idade(img, x0):
+    """2 (Feudal) ou 3 (Castle) pelos tracos brancos do brasao que comeca em `x0`; 1 e 4 deduzidos; None se nao se percebe."""
+    ex, ey, tracos = img.width / 2560, img.height / 1440, []
+    parte = img.crop((round(x0 * ex), round(17 * ey), round((x0 + 36) * ex), round(27 * ey))).convert("RGB")
+    if parte.size != (36, 10):
+        parte = parte.resize((36, 10))
+    p = parte.load()
+    for y in range(10):
+        brancos = [x for x in range(36) if min(p[x, y]) > 190 and max(p[x, y]) - min(p[x, y]) < 45]
+        tracos.append(len(_faixas(brancos, 1)))
+    if tracos[0] == 3 and tracos[-1] == 2:
+        return 4  # o V fecha em baixo
+    return next((n for n in (1, 2, 3) if tracos.count(n) >= 8 and tracos[-2:] == [n, n]), None)
+
+
+def recursos(img):
+    """[(comida, ouro, idade)] do jogador da esquerda e do da direita; None em cada numero que nao se leu."""
+    return [(_numero(img, *comida, True), _numero(img, *ouro, True), _idade(img, x0)) for comida, ouro, x0 in _RECURSOS]
 
 
 # O desenho do mangonel nos quadrados das unidades, em 9 x 9 tons de cinzento

@@ -35,7 +35,19 @@
     "segundos_de_calma": 30,
     "segundos_entre_reaccoes": 20,
     "segundos_entre_momentos": 10,
-    "tropas_batalha_grande": 30
+    "segundos_a_cantar": 14,
+    "segundos_de_aviso": 30,
+    "tropas_batalha_grande": 30,
+    "quase": {
+      "castle_em_breve": {
+        "comida": 700,
+        "ouro": 150
+      },
+      "imperial_em_breve": {
+        "comida": 900,
+        "ouro": 700
+      }
+    }
   },
   "assistente": {
     "segundos_depois_de_mexer": 5

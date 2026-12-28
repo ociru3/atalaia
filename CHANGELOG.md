@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.8 (28/12/2026)
+
+- O cão avisa do que está para acontecer: Castle, quando o primeiro jogador passa os 700 de comida e 150 de ouro, e Imperial, aos 900 e 700. Cada aviso vem no máximo uma vez por partida, e espera se o cão ainda estiver a cantar.
+- O programa lê no topo do CaptureAge a comida, o ouro e a idade de cada jogador, e guarda-os no registo da partida.
+
 ## 1.7.1 (28/12/2026)
 
 - Nos mapas com água, o mar deixou de contar como unidades do jogador azul. A câmara via uma base no meio do lago.

@@ -11,7 +11,7 @@ import castelos
 import ecras
 import momentos
 from castelos import Castelos
-from momentos import CASTELO, JAVALI, MANGONEL, Momentos
+from momentos import CASTELO, CASTLE, IMPERIAL, JAVALI, MANGONEL, Momentos
 
 TERRENO, VERMELHO, AZUL = (92, 142, 70), (170, 35, 0), (40, 40, 160)
 
@@ -82,7 +82,8 @@ def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
     """`leituras`: [(esquerda, direita)], cada um (tropas, aldeoes) ou None."""
     m, achados = Momentos(), []
     m.castelos.ver = lambda *a: 0
-    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: list(e)), mangoneis=staticmethod(lambda e: list(mangoneis))))
+    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: list(e)), mangoneis=staticmethod(lambda e: list(mangoneis)),
+                                   recursos=staticmethod(lambda e: [(0, 0, None)] * 2)))
     for n, par in enumerate(leituras):
         achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
     return achados
@@ -105,6 +106,60 @@ assert jogar([ele, ele, menos, menos, mais, mais], **cedo) == []
 assert jogar([ele, ele] + [menos] * 6) == []                         # ja nao e inicio do jogo
 assert jogar([((1, 14), (4, 15))] * 2 + [((1, 13), (4, 15))] * 6, **cedo) == []  # ha soldados: nao foi o javali
 assert jogar([ele, ele] + [((1, 12), (1, 15))] * 6, **cedo) == []
+
+
+# --- comida, ouro e idade
+def cima(*valores):
+    """Um ecra com (comida, ouro, tracos do brasao) de cada jogador. O V de IV sao dois tracos que se juntam em baixo."""
+    img = Image.new("RGB", (2560, 1440), (34, 34, 34))
+    d = ImageDraw.Draw(img)
+    for (comida, ouro, x0), (*numeros, idade) in zip(ecras._RECURSOS, valores):
+        for (x, y, *_), texto in zip((comida, ouro), map(str, numeros)):
+            for c in texto:
+                img.paste(Image.frombytes("L", (8, 12), ecras._TONS[c]).resize((11, 19)), (x + 4, y + 4))
+                x += 13
+        for n in range(1 if idade == 4 else idade):
+            d.rectangle((x0 + 10 + 7 * n, 14, x0 + 11 + 7 * n, 28), fill="white")
+        if idade == 4:
+            for lado in (-1, 1):
+                d.line((x0 + 23 + 6 * lado, 14, x0 + 23, 28), fill="white", width=2)
+    return img
+
+
+
+for par in [((45, 393, 3), (34, 445, 3)), ((701, 151, 2), (68, 1207, 4)), ((0, 9, 1), (1444, 786, 2))]:
+    assert ecras.recursos(cima(*par)) == list(par), (par, ecras.recursos(cima(*par)))
+assert ecras.recursos(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [(None, None, None)] * 2
+
+
+def avisos(leituras, inicio=700, passo=4, quase=None):
+    """`leituras`: [(esquerda, direita)], cada um (comida, ouro, idade)."""
+    m, achados = Momentos(quase), []
+    m.castelos.ver = lambda *a: 0
+    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+                                       recursos=staticmethod(lambda e: list(e))))
+    for n, par in enumerate(leituras):
+        achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
+    return achados
+
+
+pobre = (100, 100, 2)
+sobe = [(n, 160, 2) for n in (600, 660, 720, 780, 20, 90, 700, 750)]
+assert avisos([(s, pobre) for s in sobe]) == avisos([(pobre, s) for s in sobe]) == [(2, CASTLE)]  # uma vez so
+assert avisos([(s, s) for s in sobe]) == [(2, CASTLE)]                       # e so para o primeiro
+assert avisos([((700, 150, 2), pobre)] * 5) == avisos([((900, 100, 2), pobre)] * 5) == []  # mais de 700 e de 150
+assert avisos([(pobre, pobre), ((720, 160, 2), pobre), (pobre, pobre)]) == []  # um algarismo mal lido
+assert avisos([(s, (50, 50, 3)) for s in sobe]) == []                        # o outro ja la esta
+assert avisos([((c, o, None), pobre) for c, o, _ in sobe]) == [(2, CASTLE)]  # brasao por ler, ainda cedo
+assert avisos([((c, o, None), pobre) for c, o, _ in sobe], inicio=1500) == []
+rico = [(n, 720, 3) for n in (820, 880, 940, 1000)]
+assert avisos([(r, pobre) for r in rico], inicio=1800) == [(2, IMPERIAL)]
+assert avisos([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
+assert avisos([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
+assert avisos([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
+assert avisos([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+                                   recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
 
 # sem relogio, ou com ele parado, nao conclui nada
 m = Momentos()

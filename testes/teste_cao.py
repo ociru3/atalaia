@@ -45,4 +45,10 @@ assert correr([(10, M), (40, G)], contas=[(9, 60), (10, 70)])[0] == correr([(10,
 # um grande momento passa a frente do intervalo, mas nao de outro grande momento
 f = correr([(10, M), (60, G)], momentos={14: "castelo_negado", 18: "tiro_mangonel", 30: "tiro_mangonel"})[0]
 assert f == [(10, "furia"), (14, "castelo_negado"), (30, "tiro_mangonel")], f
+# um aviso (Castle ou Imperial em breve) vem uma so vez por partida: espera que o cao acabe, mas nao para sempre
+assert correr([(60, M)], momentos={10: "castle_em_breve"})[0] == [(10, "castle_em_breve")]
+f = correr([(60, M)], momentos={10: "castelo_negado", 12: "castle_em_breve"})[0]
+assert f == [(10, "castelo_negado"), (24, "castle_em_breve")], f
+f = correr([(90, M)], momentos={n: "tiro_mangonel" for n in range(12, 60, 2)} | {10: "aldeao_javali", 14: "imperial_em_breve"})[0]
+assert "imperial_em_breve" not in [e for _, e in f], f
 print("ok")

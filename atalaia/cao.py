@@ -4,7 +4,9 @@ Sem ordens, a pagina comenta sozinha. Aqui so se decide quando reage; um erro nu
 """
 EVENTO = "moe-cao"
 BATALHA = "batalha_grande"
-NOVAS = dict(segundos_entre_momentos=10, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
+AVISOS = ("castle_em_breve", "imperial_em_breve")  # uma vez por partida: esperam a vez dele em vez de se perderem
+CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
+NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=30, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
@@ -14,6 +16,7 @@ class Cao:
         self.cfg, self.pedir, self.agora, self.avisar = {**NOVAS, **cfg}, pedir, agora, avisar
         self.livre_em = 0                # antes disto nao volta a reagir a camara
         self.momento_em = 0              # nem a um grande momento, que passa a frente
+        self.aviso = None                # (nome, ate quando ainda vem a tempo)
         self.ultimo_ataque = agora()     # a partida comeca calma
         self.ja_reagiu = False           # uma furia por batalha
 
@@ -25,9 +28,17 @@ class Cao:
             self.ultimo_ataque = agora
         if not grande:
             self.ja_reagiu = False
-        if momentos and agora >= self.momento_em:
-            self.momento_em = agora + self.cfg["segundos_entre_momentos"]
-            return self._reagir(dict(evento=momentos[0]))
+        for nome in momentos:
+            if nome in AVISOS:
+                self.aviso = nome, agora + self.cfg["segundos_de_aviso"]
+        nome = next((m for m in momentos if m not in AVISOS), None)
+        if agora >= self.momento_em:
+            if not nome and self.aviso:
+                (nome, ate), self.aviso = self.aviso, None
+                nome = nome if agora <= ate else None
+            if nome:
+                self.momento_em = agora + self.cfg["segundos_a_cantar" if nome in CANTA else "segundos_entre_momentos"]
+                return self._reagir(dict(evento=nome))
         if agora < self.livre_em:
             return
         if grande and not self.ja_reagiu:

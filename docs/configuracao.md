@@ -18,6 +18,9 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cao.segundos_de_calma` | Tempo sem ataques para o seguinte o assustar |
 | `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
 | `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (castelo negado, tiro de mangonel, aldeão morto pelo javali) |
+| `cao.segundos_a_cantar` | Silêncio que o programa guarda depois de um momento em que o cão canta |
+| `cao.segundos_de_aviso` | Quanto tempo um aviso pode esperar pela vez dele antes de perder o sentido |
+| `cao.quase` | Comida e ouro que o primeiro jogador tem de passar para o aviso de Castle e o de Imperial |
 | `cao.tropas_batalha_grande` | Soma das tropas dos dois jogadores a partir da qual a batalha é das grandes |
 | `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |

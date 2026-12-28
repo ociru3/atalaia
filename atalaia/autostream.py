@@ -22,7 +22,7 @@ from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
 from momentos import Momentos
 
-VERSAO = "1.7.1"
+VERSAO = "1.8"
 
 
 class LiveDesligada(Exception):
@@ -367,7 +367,7 @@ class Realizador(Observador):
         self.por_apoio(not estado[2])
 
     def ver_momentos(self, momentos, px, cores, timeline, notas):
-        """Castelo negado, tiro de mangonel, aldeao morto pelo javali. Um erro aqui nunca para a camara."""
+        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve. Um erro aqui nunca para a camara."""
         if timeline:
             return []  # a barra empurra o minimapa para cima
         try:
@@ -388,7 +388,7 @@ class Realizador(Observador):
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
         cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log) if self.cfg.get("cao") else None
-        momentos = Momentos()
+        momentos = Momentos(self.cfg["cao"].get("quase") if cao else None)
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
@@ -463,7 +463,7 @@ class Realizador(Observador):
 
             decisao = camara.passo(imagens, px, cores)
             grandes = self.ver_momentos(momentos, px, cores, timeline, notas) if cao else []
-            notas.decisao(*decisao, self.prova, momentos.lidas)
+            notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos)
             if cao:
                 cao.ver(decisao[0], grandes, momentos.lidas)
             self.dormir(self.cfg["intervalo_camara"])
