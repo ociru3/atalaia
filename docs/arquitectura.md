@@ -32,6 +32,8 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Castle ou Imperial em breve | A comida, o ouro e a idade no brasão de cada jogador, no topo | O primeiro jogador passa quase o preço da idade seguinte, e ninguém a clicou ainda. Uma vez por partida |
 | Primeiro ataque | Os piscos do minimapa | O primeiro pisco com unidades dos dois jogadores ao pé. Uma vez por partida |
 | Town Center parado | Os aldeões, a comida e a idade, no topo | Antes da Castle Age, 2 minutos sem sair um aldeão, descontando a passagem para Feudal, o Loom e o Wheelbarrow |
+| Pausa | O relógio do jogo | Parado 8 segundos a meio da partida, com a internet a funcionar. Uma vez por pausa |
+| Fim do jogo | O quadro do resultado, ou o minimapa parado | Passa à frente de tudo. Uma vez por partida |
 | Batalha com muitas tropas | Os piscos do minimapa e as tropas no topo | Há uma batalha grande e pelo menos 30 tropas nos dois lados |
 
 O tiro de mangonel e o javali são deduções: o CaptureAge não diz quem matou. Nas 40 partidas gravadas só foi possível conferir os castelos: 4 negados, todos verdadeiros, e nenhum falso.

@@ -4,7 +4,8 @@ Sem ordens, a pagina comenta sozinha. Aqui so se decide quando reage; um erro nu
 """
 EVENTO = "moe-cao"
 BATALHA = "batalha_grande"
-AVISOS = ("castle_em_breve", "imperial_em_breve", "primeiro_ataque", "tc_parado")  # uma vez por partida: esperam a vez dele em vez de se perderem
+FIM = "fim_jogo"  # a pagina larga o que estiver a dizer ou a cantar
+AVISOS = ("castle_em_breve", "imperial_em_breve", "primeiro_ataque", "tc_parado", "pausa")  # esperam a vez dele em vez de se perderem
 CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
 FALA = 4  # segundos: a voz dele numa batalha dura 3, e entretanto a pagina nao ouve mais nada
 NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, segundos_entre_repousos=30,
@@ -47,6 +48,10 @@ class Cao:
             muitas = len(tropas) == 2 and min(tropas) >= 8 and sum(tropas) >= self.cfg["tropas_batalha_grande"]
             self.momento_em = agora + FALA
             self._reagir(dict(evento=BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
+
+    def fim(self):
+        """O jogo acabou: diz GG, sem esperar pela vez."""
+        self._reagir(dict(evento=FIM))
 
     def _descansar(self, repouso, agora):
         """Muda a cara de repouso. Repete-a de vez em quando: a pagina pode ter recarregado no OBS."""

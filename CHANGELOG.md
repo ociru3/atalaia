@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.11 (29/12/2026)
+
+- O cão diz "GG" quando o jogo termina, mesmo que esteja a meio de outra fala ou da música.
+- Pausa: com o relógio do jogo parado 8 segundos, e com internet, o cão comenta. Uma vez por pausa.
+
 ## 1.10 (29/12/2026)
 
 - Avisos de Castle e de Imperial só antes do clique. Se alguém já clicou, o cão não diz nada.

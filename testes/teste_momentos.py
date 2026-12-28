@@ -232,4 +232,25 @@ m = Momentos()
 m.castelos.ver = lambda *a: 1
 assert m.ver(ele, None, {}, {1, 2}, None, 0) == [] and m.lidas == [None, None]
 assert m.ver(ele, None, {}, {1, 2}, 900, 0) == [CASTELO] and m.ver(ele, None, {}, {1, 2}, 900, 2) == []
+
+
+def pausas(relogios, passo=1.75):
+    """Os segundos reais em que avisa de uma pausa, com uma leitura do relogio em cada `passo`."""
+    p = momentos.Pausa()
+    return [round(n * passo) for n, r in enumerate(relogios) if p.ver(r, n * passo)]
+
+
+andar = list(range(1290, 1320, 6))                                   # 5 leituras
+assert pausas(andar + [1320] * 43 + [1326, 1332]) == [18]            # a pausa de 76 s do Hera vs Benanji: uma vez
+assert pausas(andar + [1320, None] * 10) == [19]                     # com leituras falhadas
+assert pausas(andar + [1320] * 9 + [1328] + [1320] * 20) == [18]     # um algarismo mal lido nao e outra pausa
+assert pausas(andar + [1320] * 9 + [1326, 1332, 1338, 1344] + [1350] * 9) == [18, 40]
+assert pausas([0] * 30 + andar) == pausas([None] * 30) == []         # a carregar
+assert pausas(andar + [1320] * 5 + [1326]) == []                     # um soluco
+m = Momentos()
+m.castelos.ver = lambda *a: 0
+ditos = [m.ver(ele, None, {}, {1, 2}, r, n * 2) for n, r in enumerate(andar + [1320] * 6)]
+assert ditos[-2:] == [["pausa"], []] and "pausa" not in m.tarde, ditos
+m.ver(ele, None, {}, {1, 2}, 1326, 99)
+assert "pausa" in m.tarde                                            # ja recomecou: o cao cala-se
 print("ok")

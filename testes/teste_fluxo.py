@@ -278,11 +278,27 @@ CENA, INICIO = "Main Scene NO CAM", "Starting soon"
 # normal: portugues, depois maior Elo, depois sem jogos
 m = Mundo(lambda t: [ELO, PT] if t < 600 else [ELO] if t < 1500 else []).correr()
 assert m.abertos == ["pt", "elo"], m.abertos
+assert m.reaccoes.count("fim_jogo") == 2 and m.reaccoes[-1] == "fim_jogo", m.reaccoes  # GG, um por partida
 assert set(m.repousos) == {"normal"}  # a cara do cao; estes ecras falsos nao tem brasao
 assert m.accoes == [INICIO, "INICIAR", CENA, CENA] + FIM, m.accoes
 linhas = m.texto.splitlines()
 assert linhas[0].startswith("#mozofempires") and linhas[3] == "0:00 Greed vs X (Arabia)" and "Hera vs Lie" in linhas[4]
 assert all(.38 < x < .62 and .78 < y < 1 for _, x, y in m.cliques) and m.cliques
+
+# o relogio parado sem internet nao e uma pausa
+def pausa(internet):
+    r = type("R", (), dict(cfg=dict(registo=dict(relogio=None)), ecra=None, mapa_inteiro=lambda s: None, agora=lambda s: 0))()
+    momentos = type("M", (), dict(avisou=True, ver=lambda s, *a: ["pausa"]))()
+    notas = type("N", (), dict(momento=lambda s, *a: None))()
+    antes = autostream.tem_internet, ecras.relogio
+    autostream.tem_internet, ecras.relogio = lambda: internet, lambda *a: 1320
+    try:
+        return autostream.Realizador.ver_momentos(r, momentos, {}, set(), False, notas)
+    finally:
+        autostream.tem_internet, ecras.relogio = antes
+
+
+assert pausa(True) == ["pausa"] and pausa(False) == []
 
 # desforra: os mesmos jogadores continuam na lista com outro inicio
 d1, d2 = dict(PT, id="pt1"), dict(PT, id="pt2")

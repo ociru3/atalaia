@@ -10,6 +10,7 @@ CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta 
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
 CLIQUE = {1: (400, 0), 2: (600, 120), 3: (600, 480)}  # comida e ouro que desaparecem quando se clica a idade seguinte a esta
 PRIMEIRO, PARADO = "primeiro_ataque", "tc_parado"
+PAUSA, PARADO_HA = "pausa", 8  # segundos reais com o relogio do jogo parado
 JA_IA_A_MEIO = 600   # segundos de jogo; a quem chega depois disto ja lhe escapou o primeiro ataque
 SO_CACA = 900        # segundos de jogo; daqui em diante um pisco e guerra, mesmo que nao se visse o primeiro ataque
 AO_PE = 8            # pixeis do minimapa: a cacar so ha unidades de um jogador a volta do pisco
@@ -56,6 +57,28 @@ class TownCenter:
         return self.avisou
 
 
+class Pausa:
+    """O relogio do jogo parado a meio da partida. Nas gravacoes so parou assim em pausas e quando a internet caiu."""
+
+    def __init__(self):
+        self.relogio = self.desde = None
+        self.andou = self.iguais = 0  # leituras novas desde o ultimo aviso, e leituras seguidas com o mesmo valor
+
+    def ver(self, relogio, agora):
+        """True uma vez por pausa."""
+        if relogio is None:
+            return False
+        if relogio != self.relogio:
+            self.relogio, self.desde, self.iguais = relogio, agora, 0
+            self.andou += 1
+            return False
+        self.iguais += 1
+        if self.andou < 3 or self.iguais < 3 or agora - self.desde < PARADO_HA:
+            return False  # a carregar, ou um algarismo mal lido a meio de uma pausa ja avisada
+        self.andou = 0
+        return True
+
+
 class Momentos:
     """Um por partida. `ver` devolve os momentos novos desta leitura."""
 
@@ -69,6 +92,7 @@ class Momentos:
         self.comecou = None                # relogio da primeira leitura
         self.recursos = []                 # [(comida, ouro, idade)] nesta leitura
         self.castelos = Castelos()
+        self.pausa = Pausa()
         self.avisou = False                # um erro repetido so se escreve uma vez no log
         self.relogio = None
         self.lidas = [None, None]          # (tropas, aldeoes) nesta leitura, ou None
@@ -80,8 +104,12 @@ class Momentos:
     def ver(self, ecra, mapa, px, cores, relogio, agora, piscos=()):
         """`mapa`: o minimapa em tamanho real; `piscos`: [(x, y, pixeis)] em fraccoes dele. Sem relogio, ou com ele parado, nada se conclui."""
         self.lidas, self.recursos = [None, None], []
+        if self.pausa.ver(relogio, agora):
+            self.tarde.discard(PAUSA)
+            return [PAUSA]
         if relogio is None or relogio == self.relogio:
             return []
+        self.tarde.add(PAUSA)  # o jogo anda
         self.relogio = relogio
         achados = [CASTELO] if relogio >= PRIMEIRO_CASTELO and self.castelos.ver(mapa, px, cores, agora) else []
         for lado, tem in enumerate(ecras.mangoneis(ecra)):

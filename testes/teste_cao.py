@@ -73,3 +73,12 @@ vezes = []
 Cao(CFG, sem_obs, lambda: 0, vezes.append).ver(M)
 assert vezes == []
 print("ok")
+
+# o fim do jogo nao espera que ele acabe de cantar, e um OBS avariado nao o deixa parar o programa
+ordens, avisos = [], []
+cao = Cao(CFG, ordens.append, lambda: 10, avisos.append)
+cao.ver(M, ["aldeao_javali"])
+cao.fim()
+assert ordens[-2:] == [{"evento": "aldeao_javali"}, {"evento": "fim_jogo"}], ordens
+Cao(CFG, lambda dados: 1 / 0, lambda: 10, avisos.append).fim()
+assert len(avisos) == 1

@@ -8,6 +8,7 @@
 """
 import json
 import os
+import socket
 import sys
 import time
 import traceback
@@ -20,9 +21,9 @@ import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
-from momentos import Momentos
+from momentos import PAUSA, Momentos
 
-VERSAO = "1.10"
+VERSAO = "1.11"
 
 
 class LiveDesligada(Exception):
@@ -367,7 +368,7 @@ class Realizador(Observador):
         self.por_apoio(not estado[2])
 
     def ver_momentos(self, momentos, px, cores, timeline, notas, piscos=()):
-        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve, primeiro ataque, Town Center parado. Um erro aqui nunca para a camara."""
+        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve, primeiro ataque, Town Center parado, pausa. Um erro aqui nunca para a camara."""
         if timeline:
             return []  # a barra empurra o minimapa para cima
         try:
@@ -378,6 +379,9 @@ class Realizador(Observador):
                 momentos.avisou = True
                 log(f"Nao consegui procurar grandes momentos ({e}).")
             return []
+        if PAUSA in grandes and not tem_internet():
+            log("O jogo parou no ecra, mas foi a internet que falhou.")
+            grandes.remove(PAUSA)
         for nome in grandes:
             log(f"Grande momento: {nome.replace('_', ' ')} aos {relogio // 60}:{relogio % 60:02}.")
             notas.momento(nome, self.ecra)
@@ -426,6 +430,8 @@ class Realizador(Observador):
             botoes = ecras.vitoria(self.ecra)
             if botoes:
                 self.por_apoio(True)
+                if cao:
+                    cao.fim()
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
                 log("Jogo terminado: o CaptureAge mostrou o resultado.")
                 self.recs.adiantar()
@@ -459,6 +465,8 @@ class Realizador(Observador):
             if parado >= (fim["segundos_parado"] if not na_lista else fim["segundos_parado_na_lista"]):
                 self.foto = self.ecra  # para se ver porque nao se reconheceu o quadro do resultado
                 self.guardar_foto()
+                if cao:
+                    cao.fim()
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             decisao = camara.passo(imagens, px, cores)
@@ -773,6 +781,14 @@ def preparar_apoio(cfg, obs):
     except Exception as e:
         log(f"Nao consegui preparar o cartao de apoio ({e}); sigo sem ele.")
         return None
+
+
+def tem_internet():
+    try:
+        socket.create_connection(("data.aoe2companion.com", 443), 2).close()
+        return True
+    except OSError:
+        return False
 
 
 def do_cla(jogo):
