@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.2 (28/12/2026)
+
+- No fim de cada partida, o programa mostra as estatísticas do CaptureAge antes de passar à seguinte: 5 segundos no resultado, depois Statistics (abre em Score), APM, Society e Military, 5 segundos cada. No fim volta ao mapa.
+- Os separadores são reconhecidos no ecrã antes de cada clique. Se as estatísticas não abrirem, o programa segue para a partida seguinte.
+- A lista e os tempos mudam-se em `fim_do_jogo.estatisticas` e `fim_do_jogo.segundos_por_estatistica`. Uma lista vazia desliga.
+
+Testado em simulação e com uma captura real do ecrã das estatísticas; falta ver numa partida.
+
 ## 1.1 (28/12/2026)
 
 - Clã com prioridade: antes de cada escolha, o programa procura um 1v1 ranked a decorrer de um membro do clã MZEmp, na API pública do aoe2companion.com. Ciclo de 2 jogos do clã e 1 da lista do aoe2recs. Quem não tem jogo cede a vez.

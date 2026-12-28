@@ -4,7 +4,7 @@ Realizador automático de lives de **Age of Empires II: Definitive Edition**. Es
 
 Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de onde se avistava o inimigo.
 
-**Versão actual:** 1.1 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
+**Versão actual:** 1.2 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
 
 ## O que faz
 
@@ -13,7 +13,7 @@ Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de
    - **Lista geral:** partidas do [aoe2recs.com](https://aoe2recs.com/) com um jogador que não esteja em stream, por ordem Portugal, Brasil e maior Elo. Se não houver nenhuma, servem as que têm os dois em stream.
 2. Mostra a cena "Starting soon", inicia a live e abre a partida.
 3. Aponta a câmara do CaptureAge para onde há ataques. Sem ataques, segue o movimento das tropas ou a economia do jogador escolhido.
-4. Quando o CaptureAge mostra o resultado, escolhe outra partida.
+4. Quando o CaptureAge mostra o resultado, percorre as estatísticas (Score, APM, Society, Military) e escolhe outra partida.
 5. Sem mais partidas, mostra "Stream Ended", preenche a descrição com todos os jogos e só depois pára a live.
 
 ## Requisitos

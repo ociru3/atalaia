@@ -71,6 +71,7 @@ def vitoria(img):
 
     O dourado e escuro a volta nao chegam: a areia e as sombras do mapa tambem os tem. So o quadro
     tem uma faixa lisa a toda a largura logo por cima dos botoes, e o mesmo fundo a esquerda deles.
+    Devolve a altura da fila de botoes, ou None.
     """
     img_ponto = lambda fx, fy: img.getpixel((min(int(fx * img.width), img.width - 1), min(int(fy * img.height), img.height - 1)))[:3]
     for i in range(48):  # a altura do quadro varia com o que la aparece
@@ -78,8 +79,8 @@ def vitoria(img):
         if (all(_dourado(img_ponto(x, y)) for x in (.4045, .4065, .4705, .4725))
                 and all(_fundo_do_quadro(img_ponto(x, y)) for x in (.350, .360, .370, .380, .390))
                 and any(all(_fundo_do_quadro(img_ponto(.350 + .01 * n, y - acima)) for n in range(30)) for acima in (.015, .02, .025, .03))):
-            return True
-    return False
+            return y + .012  # o primeiro acerto e a beira de cima do botao
+    return None
 
 
 VELOCIDADE_2X = (.4515, .986)  # primeira seta a direita do botao de tocar, no CaptureAge
@@ -97,6 +98,62 @@ def avanco_rapido(img):
     for x in range(int(.4150 * w), int(.4185 * w)):
         acesas += sum(img.getpixel((x, y)) > 190 for y in range(int(.982 * h), int(.9945 * h))) >= 3
     return acesas >= .0012 * w
+
+
+BOTAO_ESTATISTICAS = .5735  # "Statistics", na fila de "Save recording" que `vitoria` encontra
+# Separadores das estatisticas do CaptureAge, da esquerda para a direita, e a largura de cada palavra
+_SEPARADORES = {"Score": 53, "Military": 79, "Economy": 90, "Technology": 112, "Society": 71, "APM": 46}
+
+
+def _faixas(ha_texto, folga):
+    """Junta posicoes seguidas com texto; um intervalo maior do que `folga` separa duas faixas."""
+    faixas = []
+    for i in ha_texto:
+        if faixas and i - faixas[-1][1] <= folga:
+            faixas[-1][1] = i
+        else:
+            faixas.append([i, i])
+    return faixas
+
+
+def _letras(img, x0, y0, x1, y1):
+    """Pixeis de letras brancas ou cinzentas claras num rectangulo (fraccoes da janela)."""
+    w, h = img.size
+    canto = int(x0 * w), int(y0 * h)
+    parte = img.crop((*canto, int(x1 * w), int(y1 * h))).convert("RGB")
+    dados = parte.tobytes()
+    return [(canto[0] + i % parte.width, canto[1] + i // parte.width) for i in range(parte.width * parte.height)
+            if min(dados[3 * i:3 * i + 3]) > 165 and max(dados[3 * i:3 * i + 3]) - min(dados[3 * i:3 * i + 3]) < 25]
+
+
+def separadores(img):
+    """{nome: (x, y)} dos separadores das estatisticas do CaptureAge, ou None se nao estao no ecra.
+
+    Reconhece-os pelas seis palavras do canto superior direito, com as larguras certas entre si.
+    """
+    w, h = img.size
+    letras = _letras(img, .6, 0, 1, .056)
+    colunas = _faixas(sorted({x for x, _ in letras}), .007 * w)
+    if len(colunas) != len(_SEPARADORES):
+        return None
+    larguras = [b - a + 1 for a, b in colunas]
+    escala = sum(larguras) / sum(_SEPARADORES.values())
+    if any(abs(l / escala - certa) > .15 * certa for l, certa in zip(larguras, _SEPARADORES.values())):
+        return None
+    y = sorted(y for _, y in letras)[len(letras) // 2]
+    return {nome: ((a + b) / 2 / w, y / h) for nome, (a, b) in zip(_SEPARADORES, colunas)}
+
+
+def voltar_ao_mapa(img):
+    """Onde esta "Return to Map", a ultima linha de texto do canto inferior direito, ou None."""
+    w, h = img.size
+    letras = _letras(img, .9, .92, 1, 1)
+    linhas = _faixas(sorted({y for _, y in letras}), .004 * h)
+    if not linhas:
+        return None
+    a, b = linhas[-1]
+    x = [x for x, y in letras if a <= y <= b]
+    return (min(x) + max(x)) / 2 / w, (a + b) / 2 / h
 
 
 def estado(img):

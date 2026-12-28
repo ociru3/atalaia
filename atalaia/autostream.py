@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.1"
+VERSAO = "1.2"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -263,6 +263,8 @@ class Realizador:
             do_ecra = self.mostrar_captureage()
             self.dormir(5)
             try:
+                if do_ecra and ecras.separadores(self.jan.fotografar(self.jan.CAPTUREAGE)):
+                    self.fechar_estatisticas()  # tapam o minimapa
                 actual = minimapa.pixeis(self.mapa(do_ecra), cores)
             except Exception:
                 continue
@@ -270,6 +272,49 @@ class Realizador:
             if unidades >= 8 and minimapa.outro_jogo(antes, actual):
                 self.mostrar_captureage()
                 return True
+        return False
+
+    def mostrar_estatisticas(self, altura):
+        """Percorre as estatisticas do CaptureAge antes do jogo seguinte. Se algo falhar, segue sem elas.
+
+        `altura` e a da fila de botoes do quadro "Game over". So carrega nos separadores depois de
+        os reconhecer no ecra: nunca clica as cegas.
+        """
+        fim, ca = self.cfg["fim_do_jogo"], self.jan.CAPTUREAGE
+        nomes, segundos = fim.get("estatisticas", []), fim.get("segundos_por_estatistica", 5)
+        if not nomes:
+            return
+        if not self.mostrar_captureage() or not self.jan.clicar(ca, ecras.BOTAO_ESTATISTICAS, altura):
+            return log("Estatisticas nao mostradas: o CaptureAge nao esta a frente.")
+        aberto, separadores = self.agora(), None
+        while not separadores and self.agora() - aberto < 5:
+            self.dormir(1)
+            separadores = self.jan.a_frente(ca) and ecras.separadores(self.jan.fotografar(ca))
+        if not separadores:
+            return log("Estatisticas nao mostradas: nao apareceram depois de carregar em Statistics.")
+        vistas = ["Score"]
+        self.dormir(max(0, segundos - (self.agora() - aberto)))
+        for nome in nomes:
+            if self.mostrar_captureage() and self.jan.clicar(ca, *separadores[nome]):
+                vistas.append(nome)
+                self.dormir(segundos)
+        log("Estatisticas mostradas: " + ", ".join(vistas) + ".")
+        self.fechar_estatisticas()
+
+    def fechar_estatisticas(self):
+        """Volta ao mapa, para o minimapa do jogo seguinte se poder ler."""
+        ca = self.jan.CAPTUREAGE
+        for _ in range(3):
+            if not self.mostrar_captureage():
+                break
+            imagem = self.jan.fotografar(ca)
+            if not ecras.separadores(imagem):
+                return True
+            botao = ecras.voltar_ao_mapa(imagem)
+            if botao:
+                self.jan.clicar(ca, *botao)
+            self.dormir(1)
+        log("Nao consegui confirmar que as estatisticas fecharam.")
         return False
 
     def acompanhar(self, jogo, endereco=""):
@@ -318,10 +363,16 @@ class Realizador:
                 self.dormir(10)
                 continue
             com_imagem = self.agora()
-            if ecras.vitoria(self.ecra):
+            botoes = ecras.vitoria(self.ecra)
+            if botoes:
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
+                log("Jogo terminado: o CaptureAge mostrou o resultado.")
                 self.dormir(fim["segundos_a_mostrar_o_resultado"])
-                return log("Jogo terminado: o CaptureAge mostrou o resultado.")
+                try:
+                    self.mostrar_estatisticas(botoes)
+                except Exception as e:
+                    log(f"Estatisticas interrompidas ({e}); sigo para outro jogo.")
+                return
 
             # Num jogo ja a meio, o CaptureAge comeca do inicio a 9.5X: a 2X ve-se bem e ainda apanha o directo.
             if travagens < 3 and self.agora() - travado > 5 and ecras.avanco_rapido(self.ecra):

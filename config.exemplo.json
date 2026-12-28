@@ -58,7 +58,13 @@
   "segundos_minimos_no_combate": 5,
   "segundos_sem_uso_para_sair_da_pausa": 600,
   "fim_do_jogo": {
-    "segundos_a_mostrar_o_resultado": 15,
+    "segundos_a_mostrar_o_resultado": 5,
+    "estatisticas": [
+      "APM",
+      "Society",
+      "Military"
+    ],
+    "segundos_por_estatistica": 5,
     "segundos_parado": 60,
     "segundos_parado_na_lista": 300,
     "segundos_sem_imagem": 120,

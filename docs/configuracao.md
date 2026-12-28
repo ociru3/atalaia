@@ -28,6 +28,8 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `segundos_minimos_no_combate` | Tempo mínimo a mostrar um combate |
 | `segundos_sem_uso_para_sair_da_pausa` | Retoma da pausa quando ninguém usa o PC |
 | `fim_do_jogo` | Tempo a mostrar o resultado e sinais de que a partida acabou |
+| `fim_do_jogo.estatisticas` | Separadores a mostrar no fim, por ordem: Score, Military, Economy, Technology, Society ou APM. Lista vazia desliga |
+| `fim_do_jogo.segundos_por_estatistica` | Tempo em cada ecrã das estatísticas |
 | `limites.jogos_maximos` | Partidas por live; 0 é sem limite |
 | `limites.jogos_no_ensaio` | Partidas até o ensaio parar sozinho |
 | `limites.sem_jogos` | Leituras seguidas sem partidas antes de fechar a live |
