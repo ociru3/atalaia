@@ -4,6 +4,8 @@
 
 - O cão avisa do que está para acontecer: Castle, quando o primeiro jogador passa os 700 de comida e 150 de ouro, e Imperial, aos 900 e 700. Cada aviso vem no máximo uma vez por partida, e espera se o cão ainda estiver a cantar.
 - O programa lê no topo do CaptureAge a comida, o ouro e a idade de cada jogador, e guarda-os no registo da partida.
+- O relógio do jogo lê-se também com neve ou água clara por trás, e o 8 deixou de falhar. Sem relógio, o cão e o cartão de apoio ficavam à espera.
+- Quando o painel do Restream não aceita o título ou a descrição, fica uma imagem do OBS em `registos/_falhas`.
 
 ## 1.7.1 (28/12/2026)
 

@@ -28,8 +28,9 @@ def descricao(base, jogos, maximo):
 
 
 class Painel:
-    def __init__(self, cfg, janelas, dormir, log):
-        self.cfg, self.jan, self.dormir, self.log = cfg, janelas, dormir, log
+    def __init__(self, cfg, janelas, dormir, log, falhou=lambda: None):
+        """`falhou`: guarda a imagem do OBS quando um campo nao aceita o texto, para se perceber porque."""
+        self.cfg, self.jan, self.dormir, self.log, self.falhou = cfg, janelas, dormir, log, falhou
 
     def _escrever(self, campo, texto):
         """Tenta duas vezes: o painel, que e uma pagina, as vezes perde a primeira."""
@@ -60,6 +61,10 @@ class Painel:
                 self.dormir(3)
         return False
 
+    def _guardar_imagem(self):
+        if self.jan.a_frente(self.jan.OBS):  # so o OBS: nunca outra janela do utilizador
+            self.falhou()
+
     def _actualizar_uma_vez(self, titulo, texto, carregar, tentativa):
         """So carrega em Update se os campos ficaram certos."""
         try:
@@ -72,14 +77,18 @@ class Painel:
                 raise RuntimeError(f"a janela do OBS mede {agora} e nao {medido}; maximize-a ou corra calibrar_painel")
             self.jan.clicar(self.jan.OBS, *self.cfg["separador"])
             self.dormir(1)
-            if titulo and self._escrever("titulo", titulo) != titulo:
-                raise RuntimeError("o campo do titulo nao ficou certo")
+            if titulo:
+                ficou = self._escrever("titulo", titulo)
+                if ficou != titulo:
+                    self._guardar_imagem()
+                    raise RuntimeError(f"o campo do titulo ficou com {len(ficou)} letras em vez de {len(titulo)}")
             ficou = self._escrever("descricao", texto)
             if ficou != texto and len(ficou) >= 100 and texto.startswith(ficou):
                 texto = ficou.rsplit("\n", 1)[0]  # o campo aceita menos: tira a linha cortada
                 ficou = self._escrever("descricao", texto)
             if ficou != texto:
-                raise RuntimeError("o campo da descricao nao ficou certo")
+                self._guardar_imagem()
+                raise RuntimeError(f"o campo da descricao ficou com {len(ficou)} letras em vez de {len(texto)}")
             if carregar:
                 if not self.jan.clicar(self.jan.OBS, *self.cfg["update"]):
                     raise RuntimeError("o OBS saiu da frente antes do Update")

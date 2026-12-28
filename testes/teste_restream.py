@@ -20,12 +20,13 @@ CFG = dict(separador=[0, 0], titulo=[1, 1], descricao=[2, 2], update=[3, 3], tam
 class Falso:
     """Campos com limite de caracteres, como os de uma pagina."""
     OBS = "o"
-    medida, ajusta = (2560, 1369), True
+    medida, ajusta, frente = (2560, 1369), True, True
 
     def __init__(self, limite=5000, surdo=False):
         self.limite, self.surdo, self.campos, self.foco, self.area, self.updates = limite, surdo, {1: "x", 2: "y"}, None, "", 0
 
     def trazer(self, j): return True
+    def a_frente(self, j): return self.frente
     def maximizar(self, j):
         if self.ajusta:
             self.medida = (2560, 1369)
@@ -58,6 +59,11 @@ f = Falso(limite=1000)  # o campo corta: ficam so linhas completas
 assert correr(f, "Nome", muitos) and f.campos[2].endswith("(Arabia)") and len(f.campos[2]) <= 1000 and f.updates == 1
 f = Falso(surdo=True)  # o painel nao reage: nunca carrega em Update
 assert not correr(f, "Nome", muitos) and f.updates == 0
+for frente, imagens in ((True, 3), (False, 0)):  # guarda a imagem do OBS, e so do OBS
+    f, vezes = Falso(surdo=True), []
+    f.frente = frente
+    assert not r.Painel(CFG, f, lambda s: None, lambda m: None, lambda: vezes.append(1)).actualizar("Nome", BASE)
+    assert len(vezes) == imagens
 f = Falso()
 assert correr(f, "Nome", BASE, carregar=False) and f.updates == 0
 f = Falso()  # live que ja estava no ar: o nome fica como esta

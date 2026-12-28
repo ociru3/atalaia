@@ -20,6 +20,18 @@ from pathlib import Path
 PASTA = Path(__file__).resolve().parent.parent / "registos"
 
 
+def guardar_falha(imagem, nome=""):
+    """Guarda em registos/_falhas o ecra em que algo correu mal. Ficam os 50 mais novos."""
+    try:
+        pasta = PASTA / "_falhas"
+        pasta.mkdir(parents=True, exist_ok=True)
+        imagem.convert("RGB").save(pasta / f"{time.strftime('%Y-%m-%d_%H%M%S')}{nome}.jpg")
+        for velha in sorted(pasta.glob("*.jpg"))[:-50]:
+            velha.unlink()
+    except OSError:
+        pass
+
+
 class Registo:
     def __init__(self, jogo, endereco, cfg, pasta=PASTA, relogio=time.time):
         self.relogio, self.inicio = relogio, relogio()

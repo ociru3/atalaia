@@ -128,16 +128,8 @@ class Realizador(Observador):
 
     def guardar_foto(self):
         """Guarda o ultimo ecra do jogo quando algo falha, para se perceber porque. Ficam os 50 mais novos."""
-        if not self.foto:
-            return
-        try:
-            pasta = registo.PASTA / "_falhas"
-            pasta.mkdir(parents=True, exist_ok=True)
-            self.foto.convert("RGB").resize((1280, 720)).save(pasta / f"{time.strftime('%Y-%m-%d_%H%M%S')}.jpg")
-            for velha in sorted(pasta.glob("*.jpg"))[:-50]:
-                velha.unlink()
-        except OSError:
-            pass
+        if self.foto:
+            registo.guardar_falha(self.foto.resize((1280, 720)))
 
     def entrou(self):
         """O jogo saiu do menu principal (ou ainda esta a arrancar)."""
@@ -847,7 +839,8 @@ def main():
         if modo == "ensaio" and obs.em_directo():
             sys.exit("O OBS esta em directo. Faca o ensaio com a live desligada.")
         em_directo = obs.em_directo()
-        painel = restream.Painel(cfg["restream"], janelas, time.sleep, log)
+        painel = restream.Painel(cfg["restream"], janelas, time.sleep, log,
+                                 lambda: registo.guardar_falha(janelas.fotografar(janelas.OBS), "_obs"))
         titulo = nome_live.nome()
         if modo == "ensaio":
             cfg["limites"]["jogos_maximos"] = cfg["limites"]["jogos_no_ensaio"]

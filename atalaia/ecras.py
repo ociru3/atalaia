@@ -134,9 +134,9 @@ def timeline(img):
 
 # Algarismos do relogio do jogo, em 8 x 12, tirados de ecras reais do CaptureAge
 _ALGARISMOS = {n: int(h, 16) for n, h in zip("0123456789", (
-    "183e67e3e3e3e3e3e3e37e3e", "0f1fffe7030f0f0f0f070707", "187e470303070e1c1830feff", "1c7e4703031e1e030303fffe",
-    "060e0e1e162666c6ffff0606", "7fffe0e0c0feff030303fffe", "0e3e306060eeffe3e3637f1e", "ffff0307060e0e1c1c383870",
-    "1c3e6363663e3663e3e1631c", "1c7e73e3e3e37f1103073e3c"))}
+    "187e77e3e3e3e3e3e3637f3e", "073fffe7030f0f0f0f0f0f07", "1cfe470303070e1c3830ffff", "1c7e4703031e3e030303fffe",
+    "060e1e1e362666c6ffff0606", "7fffe0e0e0fe7f030303fffe", "0f3f306060eeffe3e3637f3e", "ffff0307070e0e1c1c383870",
+    "1c7f6363773e7e63e3e17f3e", "187e77e3e3e37f1103073e7c"))}
 
 
 def relogio(img, area=(.465, .108, .535, .14)):
@@ -145,10 +145,16 @@ def relogio(img, area=(.465, .108, .535, .14)):
     parte = img.crop((int(area[0] * w), int(area[1] * h), int(area[2] * w), int(area[3] * h))).convert("RGB")
     if parte.size != (179, 46):
         parte = parte.resize((179, 46))
+    # O contorno preto das letras separa-as do terreno: neve ou edificios claros so contam nas linhas do texto.
     p = parte.load()
-    aceso = [[min(p[x, y]) > 200 and max(p[x, y]) - min(p[x, y]) < 22 for x in range(179)] for y in range(46)]
+    aceso = [[min(p[x, y]) > 200 and max(p[x, y]) - min(p[x, y]) < 22 and 14 <= y <= 32 for x in range(179)] for y in range(46)]
+    lido = _hora(aceso, 40, 140)
+    return _hora(aceso, 59, 119) if lido is None else lido  # sem o que esteja ao lado de "10:45"
+
+
+def _hora(aceso, inicio, fim):
     texto, meio = "", 0
-    for a, b in _faixas([x for x in range(40, 140) if sum(linha[x] for linha in aceso) >= 2], 1):
+    for a, b in _faixas([x for x in range(inicio, fim) if sum(linha[x] for linha in aceso) >= 2], 1):
         ys = [y for y in range(46) if any(aceso[y][a:b + 1])]
         c, d = ys[0], ys[-1]
         if not (12 <= c <= 21 and 29 <= d <= 34):
