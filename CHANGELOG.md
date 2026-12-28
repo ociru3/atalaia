@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.3.1 (28/12/2026)
+
+- Cartão de apoio nítido: a fonte é criada a 1:1, sem redimensionar. Se já existir no OBS, o programa não lhe muda a posição, o tamanho nem o vídeo.
+
 ## 1.3 (28/12/2026)
 
 - **Favoritos:** os jogadores escritos em `favoritos.txt`, um por linha, passam à frente do clã e da lista quando estão num 1v1 ranked. O ficheiro é relido antes de cada escolha, por isso pode ser mudado com a live no ar. O ciclo do clã continua onde estava.
