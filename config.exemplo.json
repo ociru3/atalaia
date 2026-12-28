@@ -63,7 +63,8 @@
     "jogos_no_ensaio": 2,
     "sem_jogos": 3,
     "erros": 10,
-    "nao_abriu": 5
+    "nao_abriu": 5,
+    "segundos_por_prioritario": 180
   },
   "restream": {
     "tamanho_da_janela": [

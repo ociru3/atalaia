@@ -28,4 +28,5 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `limites.jogos_no_ensaio` | Partidas até o ensaio parar sozinho |
 | `limites.sem_jogos` | Leituras seguidas sem partidas antes de fechar a live |
 | `limites.erros`, `nao_abriu` | Falhas seguidas antes de fechar a live |
+| `limites.segundos_por_prioritario` | Quanto esperar por um jogo de um país prioritário que ainda não abriu a espectadores; 0 desliga |
 | `restream` | Posição dos campos do painel, texto base e tamanho máximo da descrição |

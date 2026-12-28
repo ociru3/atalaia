@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.0.2"
+VERSAO = "1.0.3"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -51,6 +51,7 @@ class Realizador:
         self.no_ar = self.comecou = False
         self.painel = painel
         self.titulo = None    # None: nao mexer no nome (live que ja estava no ar)
+        self.a_abrir = {}     # id do jogo prioritario em espera -> desde quando
         self.listados = set()  # enderecos que ja estao no historico
         self.historico = []   # [(segundos na live, "A vs B", mapa)]
         self.cena_presa = None  # cena que tem de ficar no ar, mesmo que o OBS mude sozinho
@@ -430,6 +431,17 @@ class Realizador:
             self.dormir(1)
         log("A ligacao nao estabilizou em 5 minutos; paro a live assim mesmo.")
 
+    def vale_a_pena_esperar(self, lista, pronto):
+        """Um jogo de um pais prioritario, melhor do que o que ja esta pronto, abre a espectadores dentro de momentos."""
+        paises = self.cfg["paises_prioritarios"]
+        melhor = escolha.pais(pronto, paises)
+        for j in lista:
+            if j["espera"] and escolha.pais(j, paises) < melhor:
+                desde = self.a_abrir.setdefault(j["id"], self.agora())
+                if self.agora() - desde < self.cfg["limites"].get("segundos_por_prioritario", 180):
+                    return True
+        return False
+
     def proximo(self):
         """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'."""
         lista = self.recs.jogos(recarregar=True)
@@ -450,6 +462,8 @@ class Realizador:
                 continue
             falhas = self.falhas.get(alvo, 0)
             if falhas == 0:
+                if self.vale_a_pena_esperar(lista, jogo):
+                    return "espera", None, None
                 return "jogo", jogo, alvo
             if falhas == 1 and not repetir:
                 repetir = ("jogo", jogo, alvo)
@@ -526,7 +540,7 @@ class Realizador:
                 if vazias >= lim["sem_jogos"] or erros >= lim["erros"]:
                     return self.terminar()
                 if estado != "jogo":
-                    self.dormir(60)
+                    self.dormir(20 if estado == "espera" else 60)
                     continue
                 vazias = 0
                 log(f"Escolhido: {jogo['id']}")

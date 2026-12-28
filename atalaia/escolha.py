@@ -16,3 +16,8 @@ def ordenar(jogos, paises):
     """So os jogos que servem, do melhor para o pior. O adversario pode estar em stream."""
     servem = [j for j in jogos if j["ranked_1v1"] and jogador_a_seguir(j, paises)]
     return sorted(servem, key=lambda j: _ordem(jogador_a_seguir(j, paises), paises))
+
+
+def pais(jogo, paises):
+    """Lugar do pais do jogador a seguir na lista de prioridades; os outros paises ficam todos em ultimo."""
+    return _ordem(jogador_a_seguir(jogo, paises), paises)[0]

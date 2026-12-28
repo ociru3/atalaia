@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.0.3 (28/12/2026)
+
+- Jogos de portugueses e brasileiros acabados de começar: só abrem a espectadores cerca de 2 minutos depois, e o programa escolhia outro jogo entretanto. Aconteceu 3 vezes na live de 28/12. Agora espera até 3 minutos por eles (`limites.segundos_por_prioritario`).
+
 ## 1.0.2 (28/12/2026)
 
 - Retomar uma live: se o programa parar a meio e voltar a ser aberto com a live no ar, os jogos já mostrados continuam na descrição final e não são repetidos. Uma partida interrompida pode voltar a ser mostrada.

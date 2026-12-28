@@ -241,6 +241,17 @@ assert m.abertos == ["pt"] and m.accoes[-3:] == FIM and m.t < 2000, (m.abertos, 
 m = Mundo(lambda t: [dict(PT, espera=True)] if t < 600 else [PT] if t < 900 else []).correr()
 assert m.abertos == ["pt"], m.abertos
 
+# um brasileiro acabado de comecar vale a espera, mas nao mais de 3 minutos; um de outro pais nao
+m = Mundo(lambda t: [ELO, dict(BR, espera=t < 120)] if t < 600 else []).correr()
+assert m.abertos[0] == "br", m.abertos
+m = Mundo(lambda t: [ELO, dict(BR, espera=True)] if t < 600 else []).correr()
+assert m.abertos == ["elo"] and any("quase a abrir" in l for l in m.log), m.abertos
+m = Mundo(lambda t: [BR, dict(ELO, espera=True)] if t < 600 else []).correr()
+assert m.abertos == ["br"] and not any("quase a abrir" in l for l in m.log[:3]), m.log[:5]
+# com um brasileiro pronto, nao espera por outro brasileiro
+m = Mundo(lambda t: [BR, dict(FALCAO, espera=True)] if t < 600 else []).correr()
+assert m.abertos[0] == "br", m.abertos
+
 # um jogo que nao abre: tenta os outros primeiro e nao fica preso nele
 m = Mundo(lambda t: [PT, ELO] if t < 2500 else [], abre=("elo",)).correr()
 assert m.abertos[:2] == ["pt", "elo"] and m.abertos.count("pt") <= 2 and m.accoes[-3:] == FIM, m.abertos
