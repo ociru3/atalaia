@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.0.1"
+VERSAO = "1.0.2"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -51,6 +51,7 @@ class Realizador:
         self.no_ar = self.comecou = False
         self.painel = painel
         self.titulo = None    # None: nao mexer no nome (live que ja estava no ar)
+        self.listados = set()  # enderecos que ja estao no historico
         self.historico = []   # [(segundos na live, "A vs B", mapa)]
         self.cena_presa = None  # cena que tem de ficar no ar, mesmo que o OBS mude sozinho
         self.quedas, self.caida = 0, False  # vezes que o OBS perdeu a ligacao durante os jogos
@@ -249,11 +250,13 @@ class Realizador:
                 break
             self.dormir(1)
         # Na versao Xbox nao ha botao no jogo: o CaptureAge detecta sozinho o jogo que se esta a ver.
-        if not self.jan.procurar(self.jan.CAPTUREAGE):
-            log("A abrir o CaptureAge.")
-            self.abrir(os.path.expandvars(ca["programa"]))
-        limite = self.agora() + 240
+        limite, aberto_ca = self.agora() + 240, None
         while self.agora() < limite:
+            # Pode estar fechado, ou fechar-se a meio da espera; demora ate 1 minuto a mostrar a janela.
+            if not self.jan.procurar(self.jan.CAPTUREAGE) and (aberto_ca is None or self.agora() - aberto_ca >= 60):
+                log("A abrir o CaptureAge.")
+                self.abrir(os.path.expandvars(ca["programa"]))
+                aberto_ca = self.agora()
             do_ecra = self.mostrar_captureage()
             self.dormir(5)
             try:
@@ -483,10 +486,26 @@ class Realizador:
         p = self.cfg["restream"]
         return restream.descricao(p["descricao_base"], self.historico, p["maximo_descricao"])
 
-    def registar(self, jogo):
+    def registar(self, jogo, endereco, segundos=None):
+        if endereco in self.listados:  # partida retomada depois de o programa parar a meio
+            return
+        self.listados.add(endereco)
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         outro = next(j for j in jogo["jogadores"] if j is not alvo)
-        self.historico.append((self.obs.segundos_no_ar(), f"{alvo['nome']} vs {outro['nome']}", jogo["mapa"]))
+        segundos = self.obs.segundos_no_ar() if segundos is None else segundos
+        self.historico.append((segundos, f"{alvo['nome']} vs {outro['nome']}", jogo["mapa"]))
+
+    def retomar_live(self, pasta=None, relogio=time.time):
+        """A live ja estava no ar: recupera dos registos os jogos que ela ja mostrou, para a descricao final."""
+        try:
+            inicio = relogio() - self.obs.segundos_no_ar()
+            for hora, endereco, jogo, acabou in registo.desde(inicio, pasta or registo.PASTA):
+                self.registar(jogo, endereco, hora - inicio)
+                if acabou:
+                    self.feitos.add(endereco)
+            log(f"Live retomada: {len(self.historico)} jogos anteriores entram na descricao final.")
+        except Exception as e:
+            log(f"Nao consegui recuperar os jogos anteriores desta live: {e}")
 
     def correr(self):
         lim = self.cfg["limites"]
@@ -524,7 +543,7 @@ class Realizador:
                 nao_abriu = 0
                 self.por_cena(self.cfg["obs"]["cena_jogo"])
                 self.dormir(2)  # o OBS so capta o CaptureAge com a cena activa
-                self.registar(jogo)
+                self.registar(jogo, alvo)
                 self.acompanhar(jogo, alvo)
                 erros = 0
                 if lim["jogos_maximos"] and len(self.historico) >= lim["jogos_maximos"]:
@@ -631,6 +650,8 @@ def main():
             obs.silenciar()
             realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio")
             realizador.titulo = None if em_directo else titulo
+            if em_directo:
+                realizador.retomar_live()
             realizador.correr()
         finally:
             obs.repor_som()

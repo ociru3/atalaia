@@ -321,6 +321,19 @@ m.ca_aberto = m.frente = False
 m.correr()
 assert len(m.programas) == 1 and m.programas[0].endswith("CaptureAge.exe") and m.abertos == ["pt"] and m.trazidos
 
+# o CaptureAge fecha-se enquanto se espera pela partida: volta a abri-lo
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.imagem = lambda m=m: Mundo.imagem(m) if m.ca_aberto else Image.new("RGB", (1280, 720))
+trazer_ca, fechou = m.jan.trazer, []
+def fecha_se(n):
+    if n == "c" and m.abertos and not fechou:
+        fechou.append(m.t)
+        m.ca_aberto = False
+    return m.ca_aberto and trazer_ca(n) if n == "c" else trazer_ca(n)
+m.jan.trazer = fecha_se
+m.correr()
+assert fechou and len(m.programas) == 1 and m.abertos == ["pt"] and CENA in m.accoes, (m.programas, m.abertos, m.log)
+
 # a partida nao aparece em 10 s: refresh e nova tentativa; a terceira falha passa a outro jogo (jogo fechado ou no menu)
 for aberto in (False, True):
     for falhas, esperado in ((2, ["pt"] * 3), (3, ["pt"] * 3 + ["elo"])):
@@ -454,4 +467,25 @@ assert any("caiu 2 vezes" in l for l in m.log) and m.abertos == ["pt"] and m.acc
 escolhas = [autostream.json.loads(l) for l in (registo.PASTA / "escolhas.jsonl").read_text(encoding="utf-8").splitlines()]
 assert escolhas[0]["escolhido"] == "pt" and [j["id"] for j in escolhas[0]["lista"]] == ["elo", "pt"]
 assert escolhas[1]["escolhido"] == "elo"
+
+# o programa parou a meio e volta a pegar na mesma live: os jogos anteriores continuam na descricao
+antes = Path(tempfile.mkdtemp())
+def ja_visto(hora, jogo, endereco, modo):
+    r = registo.Registo(jogo, endereco, autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8")), antes, lambda: hora)
+    r.decisao(modo, None, None, [], [], {}, lambda: Image.new("RGB", (9, 9)))
+ja_visto(900_000, KASVA, "aoe2de://1/velho", "fim do jogo")   # antes desta live: fica de fora
+ja_visto(1_000_100, MONOZ, "aoe2de://1/monoz", "fim do jogo")
+ja_visto(1_001_000, FALCAO, "aoe2de://1/falcao", "ataque")    # interrompido a meio
+(antes / "2099-01-01_000000_estragado").mkdir()
+(antes / "2099-01-01_000000_estragado" / "jogo.json").write_text("{", encoding="utf-8")
+m = Mundo(lambda t: [])
+m.segundos_no_ar = lambda: 2000
+autostream.log = m.log.append
+r = autostream.Realizador(autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8")), m, m, m.jan, m.abrir, m)
+r.retomar_live(antes, lambda: 1_002_000)
+assert r.historico == [(100, "Monoz vs Chart", "Arabia"), (1000, "Falcao vs ChossMx", "Arabia")], (r.historico, m.log)
+assert r.feitos == {"aoe2de://1/monoz"}  # o interrompido ainda pode voltar a ser mostrado
+r.registar(FALCAO, "aoe2de://1/falcao")
+r.registar(PT, "aoe2de://1/pt")
+assert [n for _, n, _ in r.historico] == ["Monoz vs Chart", "Falcao vs ChossMx", "Greed vs X"], r.historico
 print("ok")

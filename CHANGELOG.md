@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.0.2 (28/12/2026)
+
+- Retomar uma live: se o programa parar a meio e voltar a ser aberto com a live no ar, os jogos já mostrados continuam na descrição final e não são repetidos. Uma partida interrompida pode voltar a ser mostrada.
+- Se o CaptureAge se fechar enquanto o programa espera pela partida, volta a abri-lo
+
 ## 1.0.1 (28/12/2026)
 
 - Update do Restream: tenta três vezes quando outra janela tapa o OBS, e só regista que carregou se o clique foi mesmo feito. Na live de 27/12 o Update não chegou a ser carregado, porque o OBS estava a meio ecrã.

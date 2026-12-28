@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent.parent / "registos"
@@ -74,6 +75,24 @@ def escolha(jogo, lista, feitos, falhas, enderecos):
             f.write(json.dumps(linha, ensure_ascii=False) + "\n")
     except OSError:
         pass
+
+
+def desde(hora, pasta=PASTA):
+    """[(inicio, endereco, jogo, acabou)] dos jogos acompanhados desde essa hora, por ordem."""
+    jogos = []
+    for ficheiro in sorted(Path(pasta).glob("*/jogo.json")):
+        try:
+            d = json.loads(ficheiro.read_text(encoding="utf-8"))
+            inicio = datetime.strptime(d["inicio"], "%Y-%m-%d %H:%M:%S %z").timestamp()
+            if inicio < hora:
+                continue
+            decisoes = ficheiro.with_name("decisoes.jsonl")
+            linhas = decisoes.read_text(encoding="utf-8").splitlines() if decisoes.exists() else []
+            acabou = bool(linhas) and json.loads(linhas[-1])["modo"] == "fim do jogo"
+            jogos.append((inicio, d["endereco"], d["jogo"], acabou))
+        except (OSError, ValueError, KeyError):
+            pass  # um registo estragado nao pode impedir a live de continuar
+    return jogos
 
 
 def gravacoes(padrao, desde):

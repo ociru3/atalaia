@@ -14,6 +14,8 @@
 - O microfone e o som do Discord ficam sem som e são repostos no fim.
 - Para limitar o número de partidas, mude `limites.jogos_maximos` em `config.json` antes de começar.
 
+Para retomar uma live que ficou no ar, corra `iniciar.bat` outra vez e responda `s` a "Assumir essa live?". A stream não é reiniciada, o título não muda e os jogos já mostrados entram na descrição final.
+
 ## Fim da live
 
 1. Muda para "Stream Ended".
