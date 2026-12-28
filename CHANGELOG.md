@@ -2,7 +2,7 @@
 
 ## 1.0.3 (28/12/2026)
 
-- Jogos de portugueses e brasileiros acabados de começar: só abrem a espectadores cerca de 2 minutos depois, e o programa escolhia outro jogo entretanto. Aconteceu 3 vezes na live de 28/12. Agora espera até 3 minutos por eles (`limites.segundos_por_prioritario`).
+- Jogos de portugueses e brasileiros acabados de começar: só abrem a espectadores cerca de 2 minutos depois, e o programa escolhia outro jogo entretanto. Aconteceu 4 vezes em 27 escolhas na live de 28/12. Agora espera até 3 minutos por eles (`limites.segundos_por_prioritario`).
 
 ## 1.0.2 (28/12/2026)
 
