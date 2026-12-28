@@ -1,8 +1,9 @@
-"""Jogos 1v1 a decorrer de um cla, lidos da API publica do aoe2companion.com (gratuita, sem chave).
+"""Jogos 1v1 a decorrer de um cla ou dos jogadores favoritos, lidos da API publica do aoe2companion.com (gratuita, sem chave).
 
 O site pede uso moderado: os membros sao lidos uma vez por live e os jogos so quando ha que escolher.
 """
 import json
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -63,3 +64,43 @@ class Cla:
             jogos.append((dict(mapa=m.get("mapName") or "", id=f"cla {m['matchId']}", jogadores=jogadores, ranked_1v1=True,
                                espera=idade < self.cfg["segundos_ate_abrir"]), f"aoe2de://1/{int(m['matchId'])}"))
         return jogos
+
+
+class Favoritos(Cla):
+    """Os jogadores do ficheiro favoritos.txt. E lido em cada escolha: pode ser mudado com a live no ar.
+
+    Uma linha por jogador: o nome no jogo, o numero do perfil no aoe2companion.com ou o endereco dessa pagina.
+    """
+    def __init__(self, cfg, ficheiro, avisar=print, **k):
+        super().__init__(cfg, **k)
+        self.ficheiro, self.avisar, self.perfis = ficheiro, avisar, {}
+
+    def linhas(self):
+        try:
+            texto = self.ficheiro.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            return []
+        return [linha.strip() for linha in texto.splitlines() if linha.strip() and not linha.strip().startswith("#")]
+
+    def membros(self):
+        return {self.perfis[n] for n in self.linhas() if self._perfil(n)}
+
+    def _perfil(self, nome):
+        if nome not in self.perfis:
+            numero = re.search(r"(?:^|/profile/|/players/)(\d{4,})/?$", nome)
+            if numero:
+                self.perfis[nome] = int(numero.group(1))
+            else:
+                achados = [p for p in self.buscar("profiles", dict(search=nome, page=1))["profiles"] if nome.lower() in _nomes(p["name"])]
+                # Ha varias contas com o mesmo nome: a verificada, senao a que tem mais jogos
+                melhor = max(achados, key=lambda p: (bool(p.get("verified")), int(p.get("games") or 0)), default=None)
+                self.perfis[nome] = melhor and melhor["profileId"]
+                self.avisar(f"Favorito '{nome}': " + (f"{melhor['name']} ({melhor['country']}), perfil {melhor['profileId']}." if melhor
+                                                     else "nao encontrei esse nome no aoe2companion.com."))
+        return self.perfis[nome]
+
+
+def _nomes(nome):
+    """"Lucho (wR.Lucho)" -> os dois nomes por que o jogador e conhecido, em minusculas."""
+    partes = re.fullmatch(r"(.+?) \((.+)\)", nome)
+    return {x.lower() for x in (nome, *(partes.groups() if partes else ()))}

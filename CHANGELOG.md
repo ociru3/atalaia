@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.3 (28/12/2026)
+
+- **Favoritos:** os jogadores escritos em `favoritos.txt`, um por linha, passam à frente do clã e da lista quando estão num 1v1 ranked. O ficheiro é relido antes de cada escolha, por isso pode ser mudado com a live no ar. O ciclo do clã continua onde estava.
+- **Cartão de apoio:** um vídeo do canal aparece no canto inferior esquerdo durante a Dark Age e sai aos 8 minutos do relógio do jogo. O programa lê o relógio no CaptureAge. Se o jogo já passou dessa altura, não aparece. Na primeira vez, o programa cria a fonte no OBS.
+
+Testado em simulação; o relógio foi lido em 1940 imagens de jogos reais (84% lidas, nenhuma fora de ordem). Falta ver o cartão no OBS.
+
 ## 1.2.2 (28/12/2026)
 
 - Depois das estatísticas, o CaptureAge fica com a barra de timeline ligada. A barra empurra os controlos para cima: o clique em 2X caía nela, voltava atrás no jogo e a partida seguia a 9.5X. O programa desliga agora a barra antes do jogo seguinte e sempre que a vê ligada.

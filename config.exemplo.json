@@ -21,6 +21,16 @@
     "segundos_ate_abrir": 150,
     "minutos_maximos": 120
   },
+  "favoritos": {
+    "antes_do_cla": true
+  },
+  "apoio": {
+    "fonte": "Apoio QR",
+    "ficheiro": "apoio/cartao-apoio-qr.webm",
+    "ate_ao_minuto": 8,
+    "largura": 0.3333,
+    "altura_por_largura": 0.52
+  },
   "minimapa": {
     "x0": 0.38,
     "y0": 0.785,

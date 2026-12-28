@@ -155,6 +155,7 @@ class Mundo:
                                    fotografar=self.fotografar, a_frente=lambda n: self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
+        self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
     def fotografar(self, n):
@@ -222,6 +223,10 @@ class Mundo:
         if self.live_cai and self.t > self.live_cai:
             self.vivo = False
         return self.vivo
+
+    def mostrar_apoio(self, nome, visivel):
+        assert nome == "Apoio QR"
+        self.cartao.append((visivel, self.t))
 
     def a_religar(self): return False
     def atraso(self): return 20
@@ -341,6 +346,56 @@ m.correr(cla=ClaFalso(m, lambda t: ["c1"] if t < 3000 else []))
 assert m.abertos == ["c1", "elo"], m.abertos
 m = com_cla(lambda t: varios[:3], lambda t: None)
 assert m.abertos == ["e0", "e1", "e2"] and sum("jogos do cla" in l for l in m.log) <= 2, (m.abertos, m.log)
+
+# favoritos: passam a frente do cla e da lista, sem mexer no ciclo do cla
+m = Mundo(lambda t: varios if t < 9000 else [])
+m.correr(cla=ClaFalso(m, lambda t: ["c1", "c2", "c3", "c4"] if t < 9000 else []),
+         favoritos=ClaFalso(m, lambda t: ["f1"] if 500 < t < 9000 else []))
+assert m.abertos[:6] == ["c1", "f1", "c2", "e0", "c3", "c4"], m.abertos
+m = Mundo(lambda t: varios[:1] if t < 3000 else [])
+m.correr(favoritos=ClaFalso(m, lambda t: None))  # sem resposta do site: segue a lista
+assert m.abertos == ["e0"], m.abertos
+
+# cartao de apoio: aparece com o jogo no ar, sai aos 8 minutos do relogio e no fim de cada jogo
+ler = ecras.relogio
+for minuto, acaba, vezes in ((3.5, 900, 2), (12, 900, 0), (None, 900, 0), (3.5, 60, 2)):
+    m = Mundo(lambda t: [PT] if t < 600 else [], duracao=acaba)
+    ecras.relogio = lambda img, area: None if minuto is None else int(minuto * 60 + 2 * (m.t - m.desde))
+    m.correr(apoio="Apoio QR")
+    ecras.relogio = ler
+    assert [v for v, _ in m.cartao] == [True, False][:vezes] and m.accoes[-3:] == FIM, (m.cartao, m.log)
+    if vezes and acaba == 900:
+        assert abs(m.cartao[1][1] - m.desde - 135) < 15, (m.cartao, m.desde)
+# o OBS recusa mostrar o cartao: a live continua sem ele
+m = Mundo(lambda t: [PT, ELO] if t < 1800 else [])
+def recusa(*a): raise RuntimeError("fonte apagada")
+m.mostrar_apoio = recusa
+ecras.relogio = lambda img, area: int(210 + 2 * (m.t - m.desde))
+m.correr(apoio="Apoio QR")
+ecras.relogio = ler
+assert m.abertos == ["pt", "elo"] and sum("cartao" in l for l in m.log) == 1, m.log
+
+
+def com_relogio(texto):
+    """O relogio do CaptureAge, com as medidas do verdadeiro."""
+    img = Image.new("RGB", (2560, 1440), (120, 110, 70))
+    x = 1190 + {4: 70, 5: 63}[len(texto)]
+    for c in texto:
+        if c == ":":
+            for y in (18, 27):
+                ImageDraw.Draw(img).rectangle([x, 155 + y, x + 3, 159 + y], fill=(230, 230, 230))
+            x += 6
+            continue
+        for n in range(96):
+            if ecras._ALGARISMOS[c] >> (95 - n) & 1:
+                ImageDraw.Draw(img).rectangle([x + n % 8, 155 + 14 + n // 8 * 1.6, x + n % 8, 155 + 14 + n // 8 * 1.6 + 1.6], fill=(230, 230, 230))
+        x += 12
+    return img
+
+
+for texto, segundos in (("3:46", 226), ("7:59", 479), ("12:08", 728)):
+    assert ecras.relogio(com_relogio(texto)) == segundos, texto
+assert ecras.relogio(Image.new("RGB", (2560, 1440), AREIA)) is None
 
 # um jogo que nao abre: tenta os outros primeiro e nao fica preso nele
 m = Mundo(lambda t: [PT, ELO] if t < 2500 else [], abre=("elo",)).correr()

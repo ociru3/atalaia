@@ -16,6 +16,11 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |
+| `favoritos.antes_do_cla` | Favoritos à frente do clã; com `false`, entram só na vez da lista |
+| `apoio.ficheiro` | Vídeo do cartão de apoio. Vazio, ou sem o ficheiro, não há cartão |
+| `apoio.fonte` | Nome da fonte no OBS, na cena do jogo. O programa cria-a se faltar |
+| `apoio.ate_ao_minuto` | Minuto do relógio do jogo em que o cartão sai |
+| `apoio.largura`, `altura_por_largura` | Tamanho com que a fonte é criada, em fracção da largura do ecrã; depois manda o que estiver no OBS |
 | `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
 | `ataques.imagens`, `segundos_entre_imagens` | Quantas imagens compara para ver os piscos, e com que intervalo |
 | `ataques.troca` | Segundos até saltar para outro ataque |
@@ -36,3 +41,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `limites.erros`, `nao_abriu` | Falhas seguidas antes de fechar a live |
 | `limites.segundos_por_prioritario` | Quanto esperar por um jogo do clã, de um país prioritário ou sem stream que ainda não abriu a espectadores; 0 desliga |
 | `restream` | Posição dos campos do painel, texto base e tamanho máximo da descrição |
+
+## Favoritos
+
+`favoritos.txt`, ao lado de `config.json`, tem um jogador por linha: o nome no jogo, o número do perfil no aoe2companion.com ou o endereço dessa página. As linhas começadas por `#` não contam. Quando há várias contas com o mesmo nome, vale a verificada e depois a que tem mais jogos; o registo diz qual ficou. Na dúvida, use o endereço do perfil.

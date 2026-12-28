@@ -182,6 +182,31 @@ class OBS:
     def parar(self):
         self._pedir("stop_stream")
 
+    def preparar_apoio(self, cfg, ficheiro):
+        """Cria a fonte do cartao de apoio, escondida, no canto inferior esquerdo da cena do jogo.
+
+        Se ja existir, so lhe actualiza o ficheiro: a posicao e o tamanho que tiver no OBS mandam.
+        """
+        cena, nome = self.cfg["cena_jogo"], cfg["fonte"]
+        dados = dict(local_file=str(ficheiro).replace("\\", "/"), is_local_file=True, looping=False,
+                     restart_on_activate=True, clear_on_media_end=False)
+        existe = nome in {f["inputName"] for f in self._pedir("get_input_list").inputs}
+        if existe:
+            self._pedir("set_input_settings", nome, dados, True)
+        else:
+            item = self._pedir("create_input", cena, nome, "ffmpeg_source", dados, False).scene_item_id
+            video = self._pedir("get_video_settings")
+            largura, margem = video.base_width * cfg["largura"], video.base_width * .01
+            self._pedir("set_scene_item_transform", cena, item, dict(
+                alignment=9, positionX=margem, positionY=video.base_height - margem,  # 9: canto inferior esquerdo
+                boundsType="OBS_BOUNDS_SCALE_INNER", boundsAlignment=9, boundsWidth=largura, boundsHeight=largura * cfg["altura_por_largura"]))
+        self.mostrar_apoio(nome, False)
+        return not existe
+
+    def mostrar_apoio(self, nome, visivel):
+        cena = self.cfg["cena_jogo"]
+        self._pedir("set_scene_item_enabled", cena, self._pedir("get_scene_item_id", cena, nome, 0).scene_item_id, visivel)
+
     def imagem(self):
         r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", 2560, 1440, 95)
         return Image.open(io.BytesIO(base64.b64decode(r.image_data.split(",", 1)[1])))

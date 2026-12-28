@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.2.2"
+VERSAO = "1.3"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -40,10 +40,13 @@ class LiveDesligada(Exception):
 
 
 class Realizador:
-    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None):
+    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None):
         self.cfg, self.recs, self.obs, self.jan, self.abrir = cfg, recs, obs, janelas, abrir
         self.ensaio, self._dormir, self.agora = ensaio, dormir, agora
         self.cla, self.cla_seguidos, self.cla_mudo = cla, 0, False  # jogos do cla mostrados de seguida
+        self.favoritos, self.favoritos_mudos = favoritos, False
+        self.apoio = apoio    # nome da fonte do cartao de apoio no OBS; None: nao ha cartao
+        self.apoio_visivel = False
         self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
@@ -359,7 +362,39 @@ class Realizador:
         try:
             self._acompanhar(jogo, notas)
         finally:
+            self.por_apoio(False)
             notas.fechar(self.cfg["registo"]["gravacoes"])
+
+    def por_apoio(self, visivel):
+        """Mostra ou esconde o cartao de apoio. Um erro aqui nunca para a live."""
+        if not self.apoio or visivel == self.apoio_visivel:
+            return
+        try:
+            self.obs.mostrar_apoio(self.apoio, visivel)
+            self.apoio_visivel = visivel
+            log("Cartao de apoio " + ("no ecra." if visivel else "escondido."))
+        except Exception as e:
+            log(f"Nao consegui {'mostrar' if visivel else 'esconder'} o cartao de apoio ({e}).")
+            if visivel:
+                self.apoio = None
+
+    def apoio_na_dark_age(self, estado):
+        """O cartao aparece so no inicio do jogo, enquanto o relogio nao chega ao fim da Dark Age.
+
+        `estado`: [ultima leitura do relogio, quando foi lida, ja acabou, leitura por confirmar].
+        Precisa de duas leituras seguidas que batam certo; entre leituras conta a 2X.
+        """
+        if not self.apoio or estado[2]:
+            return
+        lido = ecras.relogio(self.ecra, self.cfg["registo"]["relogio"])
+        if lido is not None:
+            if estado[3] is not None and 0 <= lido - estado[3] <= 120 and lido >= (estado[0] or 0):
+                estado[:2] = lido, self.agora()
+            estado[3] = lido
+        if estado[0] is None:
+            return
+        estado[2] = estado[0] + 2 * (self.agora() - estado[1]) >= self.cfg["apoio"]["ate_ao_minuto"] * 60
+        self.por_apoio(not estado[2])
 
     def _acompanhar(self, jogo, notas):
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
@@ -372,6 +407,7 @@ class Realizador:
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, modo, ultimo_clique, clicado, tentado = True, None, None, None, 0, -99
         em_combate, travagens, travado, barras, barra = False, 0, -99, 0, -99
+        dark_age = [None, 0, False, None]
         self.mostrar_captureage()
         self.directo = self.ecra_serve(cores)
         log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
@@ -400,8 +436,10 @@ class Realizador:
                 self.dormir(10)
                 continue
             com_imagem = self.agora()
+            self.apoio_na_dark_age(dark_age)
             botoes = ecras.vitoria(self.ecra)
             if botoes:
+                self.por_apoio(False)
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
                 log("Jogo terminado: o CaptureAge mostrou o resultado.")
                 self.dormir(fim["segundos_a_mostrar_o_resultado"])
@@ -550,15 +588,34 @@ class Realizador:
     def proximo(self):
         """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'.
 
-        Ciclo: ate `cla.seguidos` jogos do cla e depois um da lista de espectadores. Quem nao tem jogo cede a vez.
+        Primeiro os favoritos. Depois o ciclo: ate `cla.seguidos` jogos do cla e um da lista de espectadores.
+        Quem nao tem jogo cede a vez.
         """
+        antes = self.cfg["favoritos"]["antes_do_cla"]
         vez_do_cla = self.cla and self.cla_seguidos < self.cfg["cla"]["seguidos"]
-        achado = self.proximo_do_cla() if vez_do_cla else None
+        achado = self.proximo_dos_favoritos() if antes else None
+        if not achado and vez_do_cla:
+            achado = self.proximo_do_cla()
+        if not achado and not antes:
+            achado = self.proximo_dos_favoritos()
         if achado:
             return achado
         achado = self.proximo_da_lista()
         if achado[0] in ("vazio", "erro") and self.cla and not vez_do_cla:
             return self.proximo_do_cla() or achado
+        return achado
+
+    def proximo_dos_favoritos(self):
+        """Como proximo(), ou None se nenhum favorito esta num 1v1 para mostrar."""
+        if not self.favoritos:
+            return None
+        jogos = self.favoritos.jogos()
+        if (jogos is None) != self.favoritos_mudos:
+            self.favoritos_mudos = jogos is None
+            log("Nao consegui ler os jogos dos favoritos." if self.favoritos_mudos else "Ja consigo ler os jogos dos favoritos.")
+        achado = self.escolher_de(jogos)
+        if achado and achado[1]:
+            achado[1]["favorito"] = True
         return achado
 
     def proximo_do_cla(self):
@@ -567,6 +624,10 @@ class Realizador:
         if (jogos is None) != self.cla_mudo:
             self.cla_mudo = jogos is None
             log("Nao consegui ler os jogos do cla; sigo com a lista de espectadores." if self.cla_mudo else "Ja consigo ler os jogos do cla.")
+        return self.escolher_de(jogos)
+
+    def escolher_de(self, jogos):
+        """O melhor de [(jogo, endereco)], no formato de proximo(), ou None."""
         enderecos = {j["id"]: e for j, e in jogos or []}
         lista = [j for j in escolha.ordenar([j for j, _ in jogos or []], self.cfg["paises_prioritarios"])
                  if enderecos[j["id"]] not in self.feitos and not self.falhas.get(enderecos[j["id"]])]
@@ -655,7 +716,9 @@ class Realizador:
 
     def contar(self, jogo):
         """Conta os jogos do cla seguidos, para o ciclo de proximo()."""
-        self.cla_seguidos = self.cla_seguidos + 1 if do_cla(jogo) else 0
+        if jogo.get("favorito") and self.cfg["favoritos"]["antes_do_cla"]:
+            return  # passou a frente; o ciclo continua onde estava
+        self.cla_seguidos = self.cla_seguidos + 1 if do_cla(jogo) and not jogo.get("favorito") else 0
 
     def retomar_live(self, pasta=None, relogio=time.time):
         """A live ja estava no ar: recupera dos registos os jogos que ela ja mostrou, para a descricao final."""
@@ -693,7 +756,7 @@ class Realizador:
                     self.dormir(20 if estado == "espera" else 60)
                     continue
                 vazias = 0
-                log(f"Escolhido: {jogo['id']}")
+                log(f"Escolhido: {jogo['id']}" + (" (favorito)" if jogo.get("favorito") else ""))
                 registo.escolha(jogo, self.lista, self.feitos, self.falhas, self.enderecos)
                 self.comecar()
                 if not self.abrir_jogo(jogo, alvo):
@@ -728,6 +791,20 @@ class Realizador:
                 if erros >= lim["erros"]:
                     return self.terminar()
                 self.dormir(30)
+
+
+def preparar_apoio(cfg, obs):
+    """Nome da fonte do cartao de apoio, ou None se nao ha cartao. Sem ele, a live corre na mesma."""
+    ficheiro = RAIZ / cfg["ficheiro"]
+    if not cfg["ficheiro"] or not ficheiro.is_file():
+        return None
+    try:
+        if obs.preparar_apoio(cfg, ficheiro):
+            log(f"Criei a fonte '{cfg['fonte']}' no OBS, na cena do jogo. Pode muda-la de sitio e de tamanho.")
+        return cfg["fonte"]
+    except Exception as e:
+        log(f"Nao consegui preparar o cartao de apoio ({e}); sigo sem ele.")
+        return None
 
 
 def do_cla(jogo):
@@ -775,6 +852,7 @@ def main():
         return
 
     cla = clas.Cla(cfg["cla"]) if cfg.get("cla", {}).get("nome") else None
+    favoritos = clas.Favoritos(cfg["cla"], RAIZ / "favoritos.txt", log)
     recs = fontes.Recs(cfg["paises_prioritarios"])
     try:
         if modo == "entrar":
@@ -827,14 +905,21 @@ def main():
         janelas.manter_acordado()
         janelas.vigiar_pausa()
         print("Para usar o PC: Ctrl+Alt+P pausa e retoma.")
+        apoio = preparar_apoio(cfg["apoio"], obs)
         try:
             obs.silenciar()
-            realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio", cla=cla)
+            realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio", cla=cla,
+                                    favoritos=favoritos, apoio=apoio)
             realizador.titulo = None if em_directo else titulo
             if em_directo:
                 realizador.retomar_live()
             realizador.correr()
         finally:
+            if apoio:
+                try:
+                    obs.mostrar_apoio(apoio, False)
+                except Exception:
+                    log("Nao consegui esconder o cartao de apoio: esconda-o no OBS.")
             obs.repor_som()
     except KeyboardInterrupt:
         log("Interrompido por si. Se havia live, continua ligada no OBS.")

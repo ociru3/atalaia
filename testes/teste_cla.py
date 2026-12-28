@@ -1,5 +1,6 @@
 """Testa a leitura dos jogos do cla com respostas falsas do aoe2companion."""
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -63,4 +64,25 @@ def falha(*a):
 assert cla.Cla(CFG, falha).jogos() is None
 c.buscar = lambda *a: {"erro": 1}
 assert c.jogos() is None
+# favoritos: nome, numero ou endereco do perfil; o ficheiro e relido em cada escolha
+ficheiro, avisos, pesquisas = Path(tempfile.mkdtemp()) / "favoritos.txt", [], []
+
+
+def pesquisar(caminho, parametros):
+    if caminho == "profiles":
+        pesquisas.append(parametros["search"])
+        return dict(profiles=[dict(profileId=5, name="Ana", games="900", country="br", verified=False),
+                              dict(profileId=1, name="Ana (xX.Ana)", games="20", country="mz", verified=True),
+                              dict(profileId=7, name="Anabela", games="5000", country="pt", verified=True)])
+    pedidos.append(parametros["profile_ids"])
+    return dict(matches=[M(30, "09:40:00", FORA, ANA)])
+
+
+f = cla.Favoritos(CFG, ficheiro, avisos.append, buscar=pesquisar, relogio=lambda: AGORA)
+assert f.jogos() == [] and not pesquisas  # sem ficheiro
+ficheiro.write_text("# quem apoiou\n\nana\n", encoding="utf-8-sig")
+assert [e for _, e in f.jogos()] == ["aoe2de://1/30"] and pedidos[-1] == "1" and len(avisos) == 1
+ficheiro.write_text("ana\n2345\nhttps://www.aoe2companion.com/players/6789\nNinguem\n", encoding="utf-8")
+f.jogos(), f.jogos()
+assert pedidos[-1] == "1,2345,6789" and pesquisas == ["ana", "Ninguem"] and "nao encontrei" in avisos[-1], (pedidos, avisos)
 print("ok")

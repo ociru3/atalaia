@@ -130,6 +130,52 @@ def timeline(img):
     return all(max(p) <= 26 and max(p) - min(p) <= 6 for p in pontos)
 
 
+# Algarismos do relogio do jogo, em 8 x 12, tirados de ecras reais do CaptureAge
+_ALGARISMOS = {n: int(h, 16) for n, h in zip("0123456789", (
+    "183e67e3e3e3e3e3e3e37e3e", "0f1fffe7030f0f0f0f070707", "187e470303070e1c1830feff", "1c7e4703031e1e030303fffe",
+    "060e0e1e162666c6ffff0606", "7fffe0e0c0feff030303fffe", "0e3e306060eeffe3e3637f1e", "ffff0307060e0e1c1c383870",
+    "1c3e6363663e3663e3e1631c", "1c7e73e3e3e37f1103073e3c"))}
+
+
+def relogio(img, area=(.465, .108, .535, .14)):
+    """Segundos no relogio do jogo ("10:45"), ou None se nao se conseguiu ler."""
+    w, h = img.size
+    parte = img.crop((int(area[0] * w), int(area[1] * h), int(area[2] * w), int(area[3] * h))).convert("RGB")
+    if parte.size != (179, 46):
+        parte = parte.resize((179, 46))
+    p = parte.load()
+    aceso = [[min(p[x, y]) > 200 and max(p[x, y]) - min(p[x, y]) < 22 for x in range(179)] for y in range(46)]
+    texto, meio = "", 0
+    for a, b in _faixas([x for x in range(40, 140) if sum(linha[x] for linha in aceso) >= 2], 1):
+        ys = [y for y in range(46) if any(aceso[y][a:b + 1])]
+        c, d = ys[0], ys[-1]
+        if not (12 <= c <= 21 and 29 <= d <= 34):
+            continue  # nao e texto do relogio: neve ou edificios claros
+        if b - a <= 4:
+            texto, meio = texto + ":", meio or a
+            continue
+        largura, altura, bits = b - a + 1, d - c + 1, 0
+        for j in range(12):
+            for i in range(8):
+                xs = range(a + i * largura // 8, max(a + i * largura // 8 + 1, a + (i + 1) * largura // 8))
+                linhas = range(c + j * altura // 12, max(c + j * altura // 12 + 1, c + (j + 1) * altura // 12))
+                bits = bits * 2 + (2 * sum(aceso[y][x] for y in linhas for x in xs) >= len(xs) * len(linhas))
+        erro, algarismo = min((bin(bits ^ certo).count("1"), n) for n, certo in _ALGARISMOS.items())
+        if erro > 14:
+            return None
+        texto += algarismo
+    partes = texto.split(":")
+    if len(partes) not in (2, 3) or not partes[0] or any(len(x) != 2 or x > "59" for x in partes[1:]):
+        return None
+    # O texto esta centrado: os dois pontos ficam mais a direita com dois algarismos de minutos.
+    if len(partes) == 2 and not (79 <= meio <= 85 if len(partes[0]) == 1 else 86 <= meio <= 92):
+        return None  # perdeu-se um algarismo
+    total = 0
+    for x in partes:
+        total = total * 60 + int(x)
+    return total
+
+
 def avanco_rapido(img):
     """O CaptureAge esta a acelerar para apanhar o directo ("9.5X").
 
