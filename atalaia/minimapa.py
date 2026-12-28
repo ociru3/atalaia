@@ -1,7 +1,8 @@
 """Leitura local do minimapa (sem IA): zonas de tensao e bases de um jogador."""
 
 # Tom (0..360) de cada cor. O CaptureAge mistura a cor com o terreno: o verde aparece como (96, 210, 30).
-TONS = {1: (205, 260), 2: (340, 22), 3: (75, 150), 4: (46, 70), 5: (165, 200), 6: (280, 335), 8: (22, 42)}
+TONS = {1: (205, 260), 2: (340, 22), 3: (75, 150), 4: (46, 70), 5: (152, 200), 6: (280, 335), 8: (22, 42)}
+TODAS = set(TONS) | {7}  # 7 e o cinzento
 GRELHA = 14
 SATURACAO, BRILHO = 0.62, 0.5  # o terreno e as arvores ficam abaixo disto
 
@@ -15,7 +16,7 @@ def cor_de(r, g, b):
     d = maior - menor
     if d <= 16 and 100 <= maior <= 155:
         return 7
-    if maior < BRILHO * 255 or d < SATURACAO * maior:
+    if maior < BRILHO * 255 or d < 0.42 * maior:
         return None
     if maior == r:
         tom = 60 * ((g - b) / d) % 360
@@ -23,6 +24,8 @@ def cor_de(r, g, b):
         tom = 60 * ((b - r) / d) + 120
     else:
         tom = 60 * ((r - g) / d) + 240
+    if d < SATURACAO * maior and not 152 <= tom < 185:  # so o azul-turquesa e desbotado: (90, 225, 205)
+        return None
     for n, (a, z) in TONS.items():
         if a <= tom < z or (a > z and (tom >= a or tom < z)):
             return n
@@ -290,6 +293,38 @@ class Ataques:
             self.visitas = (self.visitas + [(agora, self.actual)])[-10:]
         self.actual, self.desde = regiao[2], agora
         return regiao[2], regiao[0]
+
+
+class Cores:
+    """Descobre as cores dos jogadores pelo que se mexe, quando ninguem as diz.
+
+    O terreno tambem tem cores de jogador (ouro, arvores, agua), mas esta parado. O laranja e o cinzento
+    aparecem sempre um pouco, na beira do vermelho e na pedra: so contam quando ha muito.
+    """
+
+    def __init__(self, intervalo=8):
+        self.intervalo = intervalo
+        self.leituras, self.anterior, self.quando = 0, None, 0
+        self.mexido, self.total = {}, {}
+
+    def ver(self, px, agora):
+        """Junta uma leitura de `pixeis` feita com todas as cores. Compara leituras afastadas, para dar tempo as unidades."""
+        if self.anterior is not None and agora - self.quando < self.intervalo:
+            return
+        for p, c in px.items():
+            if c != DESCONHECIDO:
+                self.total[c] = self.total.get(c, 0) + 1
+                if self.anterior is not None and self.anterior.get(p) not in (c, DESCONHECIDO):
+                    self.mexido[c] = self.mexido.get(c, 0) + 1
+        self.leituras += 1
+        self.anterior, self.quando = px, agora
+
+    def actuais(self):
+        """As cores que parecem ser de jogadores: as duas que mais se mexem e as que chegam perto da segunda."""
+        fonte = self.mexido if self.leituras > 2 else self.total
+        pesos = {c: n for c, n in fonte.items() if c not in (7, 8) or self.total[c] > 150 * self.leituras}
+        ordem = sorted(pesos.values(), reverse=True)
+        return {c for c, n in pesos.items() if n >= .6 * ordem[:2][-1]} if ordem else set()
 
 
 class Economia:

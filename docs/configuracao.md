@@ -14,6 +14,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cla.seguidos` | Jogos do clã seguidos antes de um da lista geral |
 | `cla.segundos_ate_abrir` | Idade a partir da qual uma partida do clã abre a espectadores |
 | `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
+| `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |
 | `favoritos.antes_do_cla` | Favoritos à frente do clã; com `false`, entram só na vez da lista |

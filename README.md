@@ -4,7 +4,7 @@ Realizador automático de lives de **Age of Empires II: Definitive Edition**. Es
 
 Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de onde se avistava o inimigo.
 
-**Versão actual:** 1.3.1 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
+**Versão actual:** 1.4 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
 
 ## O que faz
 
@@ -38,6 +38,7 @@ O `config.json` é criado a partir de `config.exemplo.json` na primeira utiliza�
 | Ficheiro | Para que serve |
 | --- | --- |
 | `iniciar.bat` | Live a sério |
+| `iniciar-current.bat` | Assistente para quem transmite à mão: só move a câmara no jogo que já está aberto |
 | `ensaio.bat` | Tudo menos a transmissão; pára ao fim de 2 partidas |
 | `listar.bat` | Mostra as partidas e qual seria escolhida |
 | `calibrar_painel.bat` | Grava onde ficam os campos do Restream no OBS |
@@ -61,6 +62,7 @@ python testes/teste_minimapa.py
 python testes/teste_restream.py
 python testes/teste_cla.py
 python testes/teste_apoio.py
+python testes/teste_assistente.py
 python testes/teste_fluxo.py
 ```
 

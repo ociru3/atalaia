@@ -239,6 +239,59 @@ def clicar(titulo, fx, fy):
     return True
 
 
+_rato = threading.Lock()  # enquanto o programa mexe no rato, `vigiar_utilizador` nao olha
+_onde, _mexeu = (0, 0), 0.0
+_BOTOES_E_SETAS = (0x01, 0x02, 0x04, 0x25, 0x26, 0x27, 0x28)
+
+
+def _cursor():
+    p = wintypes.POINT()
+    u.GetCursorPos(ctypes.byref(p))
+    return p.x, p.y
+
+
+def vigiar_utilizador():
+    """Aponta quando a pessoa mexe no rato, clica ou usa as setas. Os cliques deste programa nao contam."""
+    def ciclo():
+        global _onde, _mexeu
+        _onde = _cursor()
+        while True:
+            with _rato:
+                x, y = _cursor()
+                if abs(x - _onde[0]) + abs(y - _onde[1]) > 4 or any(u.GetAsyncKeyState(c) < 0 for c in _BOTOES_E_SETAS):
+                    _onde, _mexeu = (x, y), time.monotonic()
+            time.sleep(0.03)
+
+    threading.Thread(target=ciclo, daemon=True).start()
+
+
+def segundos_sem_mexer():
+    """Ha quantos segundos a pessoa nao mexe no rato nem nas setas (precisa de `vigiar_utilizador`)."""
+    return time.monotonic() - _mexeu
+
+
+def clicar_e_voltar(titulo, fx, fy):
+    """Como `clicar`, mas devolve o rato ao sitio onde a pessoa o tinha."""
+    global _onde
+    with _rato:
+        if not a_frente(titulo):
+            return False
+        antes = _cursor()
+        x, y, w, h = _area(titulo)
+        alvo = int(x + fx * w), int(y + fy * h)
+        u.SetCursorPos(*alvo)
+        time.sleep(0.05)
+        if abs(_cursor()[0] - alvo[0]) + abs(_cursor()[1] - alvo[1]) > 4:
+            return False  # a pessoa pegou no rato neste instante: o clique ja nao caia no minimapa
+        u.mouse_event(2, 0, 0, 0, 0)
+        time.sleep(0.05)
+        u.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(0.05)
+        u.SetCursorPos(*antes)
+        _onde = antes
+        return True
+
+
 def tecla(codigo):
     """Carrega numa tecla (codigo virtual); o jogo tambem precisa do codigo fisico."""
     fisico = u.MapVirtualKeyW(codigo, 0)

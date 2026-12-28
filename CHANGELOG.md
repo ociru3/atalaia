@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.4 (28/12/2026)
+
+- Novo `iniciar-current.bat`: assistente de câmara para quem transmite à mão. Segue o jogo que estiver aberto no CaptureAge, sem escolher jogos nem mexer no OBS, no browser ou na velocidade. Descobre sozinho as cores dos jogadores e pára quando a pessoa mexe no rato.
+- Corrigido: o jogador azul-turquesa não era reconhecido no minimapa, e a câmara ignorava-o.
+
 ## 1.3.1 (28/12/2026)
 
 - Cartão de apoio nítido: a fonte é criada a 1:1, sem redimensionar. Se já existir no OBS, o programa não lhe muda a posição, o tamanho nem o vídeo.

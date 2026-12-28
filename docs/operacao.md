@@ -25,6 +25,15 @@ Para retomar uma live que ficou no ar, corra `iniciar.bat` outra vez e responda 
 
 Fechar a janela, Ctrl+C ou criar o ficheiro `parar.txt` param só o programa. A live continua no OBS.
 
+## Transmitir à mão, com o assistente
+
+1. Abra o jogo no CaptureAge e trate da live no OBS como de costume.
+2. Corra `iniciar-current.bat` e clique no CaptureAge. O assistente só trabalha com ele à frente, e nunca o traz para a frente sozinho.
+3. Mexa no rato quando quiser a câmara. O assistente continua 5 segundos depois de parar (`assistente.segundos_depois_de_mexer`).
+4. **Ctrl+Alt+P** pausa até carregar outra vez. Fechar a janela preta acaba o assistente; a live não é afectada.
+
+No fim da partida, o assistente espera. Quando abrir outra, recomeça sozinho. Não o use ao mesmo tempo que `iniciar.bat`.
+
 ## Quando algo falha
 
 | Mensagem no registo | O que fazer |
