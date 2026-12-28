@@ -1,7 +1,8 @@
 """Leitura local do minimapa (sem IA): zonas de tensao e bases de um jogador."""
 
 # Tom (0..360) de cada cor. O CaptureAge mistura a cor com o terreno: o verde aparece como (96, 210, 30).
-TONS = {1: (205, 260), 2: (340, 22), 3: (75, 150), 4: (46, 70), 5: (152, 200), 6: (280, 335), 8: (22, 42)}
+# A agua funda e azul, (54, 87, 180), com o tom entre 204 e 227: o jogador azul comeca logo a seguir.
+TONS = {1: (228, 260), 2: (340, 22), 3: (75, 150), 4: (46, 70), 5: (152, 200), 6: (280, 335), 8: (22, 42)}
 TODAS = set(TONS) | {7}  # 7 e o cinzento
 GRELHA = 14
 SATURACAO, BRILHO = 0.62, 0.5  # o terreno e as arvores ficam abaixo disto

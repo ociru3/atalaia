@@ -91,6 +91,8 @@ assert not any(r[:20]) and all(em_combate(p) for p in r[24:]), r
 for cor, n in (((96, 210, 30), 3), ((216, 60, 30), 2), ((192, 56, 30), 2), ((28, 28, 220), 1), ((24, 50, 195), 1),
                ((205, 165, 110), None), ((30, 80, 25), None), ((90, 150, 70), None)):
     assert m.cor_de(*cor) == n, (cor, m.cor_de(*cor))
+for agua in ((54, 87, 180), (56, 90, 162), (50, 80, 175)):
+    assert m.cor_de(*agua) != 1, agua  # o mar nao e do jogador azul
 # um batedor junto a base inimiga nao e uma base
 b = m.bases(m.celulas(mapa((220, 70, 14, (96, 210, 30)), (100, 60, 14, VERMELHO), (118, 60, 3, (96, 210, 30)))), 3)
 assert b and all(p[0] > 0.6 for p in b), b

@@ -22,7 +22,7 @@ from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
 from momentos import Momentos
 
-VERSAO = "1.7"
+VERSAO = "1.7.1"
 
 
 class LiveDesligada(Exception):

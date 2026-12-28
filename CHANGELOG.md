@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.7.1 (28/12/2026)
+
+- Nos mapas com água, o mar deixou de contar como unidades do jogador azul. A câmara via uma base no meio do lago.
+
 ## 1.7 (28/12/2026)
 
 - O cão reage ao que aconteceu no jogo, e não só ao ritmo da câmara: castelo negado, tiro de mangonel, aldeão morto pelo javali e batalha com muitas tropas. Estes momentos passam à frente das outras reacções.
