@@ -12,11 +12,14 @@ CFG = json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))["ca
 G, A, M = "batalha grande", "ataque", "movimento de tropas"
 
 
-def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None)):
+def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None), castle=999, repousos=None):
     """`plano`: [(ate que segundo, modo)]; `momentos`: {segundo: nome}. Devolve [(segundo, estado)] e os avisos."""
     t, feitas, avisos = [0], [], []
+    repousos = [] if repousos is None else repousos
 
     def pedir(dados):
+        if "repouso" in dados:
+            return repousos.append((t[0], dados["repouso"]))
         feitas.append((t[0], dados.get("evento") or dados["estado"]))
         assert "evento" in dados or dados["segundos"] == CFG[dados["estado"]]
         if falha:
@@ -25,7 +28,7 @@ def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None)):
     cao = Cao(CFG, pedir, lambda: t[0], avisos.append)
     for fim, modo in plano:
         while t[0] < fim:
-            cao.ver(modo, [momentos[t[0]]] if t[0] in momentos else [], contas)
+            cao.ver(modo, [momentos[t[0]]] if t[0] in momentos else [], contas, 3 if t[0] >= castle else 2)
             t[0] += passo
     return feitas, avisos
 
@@ -51,4 +54,16 @@ f = correr([(60, M)], momentos={10: "castelo_negado", 12: "castle_em_breve"})[0]
 assert f == [(10, "castelo_negado"), (24, "castle_em_breve")], f
 f = correr([(90, M)], momentos={n: "tiro_mangonel" for n in range(12, 60, 2)} | {10: "aldeao_javali", 14: "imperial_em_breve"})[0]
 assert "imperial_em_breve" not in [e for _, e in f], f
+# a cara de repouso: normal ao comecar, outra a partir da Castle Age, repetida de 30 em 30 segundos, sem gastar a vez das reaccoes
+r = []
+assert correr([(150, M)], castle=70, repousos=r)[0] == [] and r == [(0, "normal"), (30, "normal"), (60, "normal"), (70, "castle"), (100, "castle"), (130, "castle")], r
+assert correr([(40, M), (60, A)], castle=40)[0] == [(40, "choque")]
+
+
+def sem_obs(dados): raise RuntimeError("sem OBS")
+
+
+vezes = []
+Cao(CFG, sem_obs, lambda: 0, vezes.append).ver(M)
+assert vezes == []
 print("ok")

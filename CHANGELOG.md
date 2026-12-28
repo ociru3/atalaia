@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.9 (29/12/2026)
+
+- Quando o primeiro jogador entra na Castle Age, a cara de repouso do cão muda. Volta à normal na partida seguinte.
+- Se as estatísticas do fim do jogo não aparecerem, o log diz porquê e fica uma imagem em `registos/_falhas`.
+
 ## 1.8 (28/12/2026)
 
 - O cão avisa do que está para acontecer: Castle, quando o primeiro jogador passa os 700 de comida e 150 de ouro, e Imperial, aos 900 e 700. Cada aviso vem no máximo uma vez por partida, e espera se o cão ainda estiver a cantar.

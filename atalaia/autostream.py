@@ -22,7 +22,7 @@ from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
 from momentos import Momentos
 
-VERSAO = "1.8"
+VERSAO = "1.9"
 
 
 class LiveDesligada(Exception):
@@ -282,8 +282,12 @@ class Realizador(Observador):
         aberto, separadores = self.agora(), None
         while not separadores and self.agora() - aberto < 5:
             self.dormir(1)
-            separadores = self.jan.a_frente(ca) and ecras.separadores(self.jan.fotografar(ca))
+            foto = self.jan.fotografar(ca) if self.jan.a_frente(ca) else None
+            separadores = foto and ecras.separadores(foto)
+        if not separadores and not foto:
+            return log("Estatisticas nao mostradas: outra janela tapou o CaptureAge.")
         if not separadores:
+            registo.guardar_falha(foto, "_estatisticas")
             return log("Estatisticas nao mostradas: nao apareceram depois de carregar em Statistics.")
         vistas = ["Score"]
         self.dormir(max(0, segundos - (self.agora() - aberto)))
@@ -457,7 +461,7 @@ class Realizador(Observador):
             grandes = self.ver_momentos(momentos, px, cores, timeline, notas) if cao else []
             notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos)
             if cao:
-                cao.ver(decisao[0], grandes, momentos.lidas)
+                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 

@@ -156,7 +156,7 @@ class Mundo:
                                    fotografar=self.fotografar, a_frente=lambda n: self.frente if n == "c" else not self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
-        self.adiantados, self.reaccoes = 0, []
+        self.adiantados, self.reaccoes, self.repousos = 0, [], []
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -172,7 +172,11 @@ class Mundo:
 
     # site
     def adiantar(self): self.adiantados += 1
-    def cao(self, dados): self.reaccoes.append(dados.get("evento") or dados["estado"])
+    def cao(self, dados):
+        if "repouso" in dados:
+            return self.repousos.append(dados["repouso"])
+        self.reaccoes.append(dados.get("evento") or dados["estado"])
+
     def jogos(self, recarregar=False, insistir=True): return copy.deepcopy(self.plano(self.t))
     def endereco(self, j): return None if j.get("sem_link") else "aoe2de://1/" + j["id"]
 
@@ -274,6 +278,7 @@ CENA, INICIO = "Main Scene NO CAM", "Starting soon"
 # normal: portugues, depois maior Elo, depois sem jogos
 m = Mundo(lambda t: [ELO, PT] if t < 600 else [ELO] if t < 1500 else []).correr()
 assert m.abertos == ["pt", "elo"], m.abertos
+assert set(m.repousos) == {"normal"}  # a cara do cao; estes ecras falsos nao tem brasao
 assert m.accoes == [INICIO, "INICIAR", CENA, CENA] + FIM, m.accoes
 linhas = m.texto.splitlines()
 assert linhas[0].startswith("#mozofempires") and linhas[3] == "0:00 Greed vs X (Arabia)" and "Hera vs Lie" in linhas[4]

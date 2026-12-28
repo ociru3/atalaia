@@ -6,7 +6,7 @@ EVENTO = "moe-cao"
 BATALHA = "batalha_grande"
 AVISOS = ("castle_em_breve", "imperial_em_breve")  # uma vez por partida: esperam a vez dele em vez de se perderem
 CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
-NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
+NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, segundos_entre_repousos=30, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
@@ -16,13 +16,15 @@ class Cao:
         self.cfg, self.pedir, self.agora, self.avisar = {**NOVAS, **cfg}, pedir, agora, avisar
         self.livre_em = 0                # antes disto nao volta a reagir a camara
         self.momento_em = 0              # nem a um grande momento, que passa a frente
+        self.repouso, self.repouso_em = None, 0  # a cara que tem quando nada acontece, e quando se lhe disse
         self.aviso = None                # (nome, ate quando ainda vem a tempo)
         self.ultimo_ataque = agora()     # a partida comeca calma
         self.ja_reagiu = False           # uma furia por batalha
 
-    def ver(self, modo, momentos=(), contas=(None, None)):
-        """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos` e `contas`: ver `Momentos`."""
+    def ver(self, modo, momentos=(), contas=(None, None), idade=0):
+        """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos`, `contas` e `idade`: ver `Momentos`."""
         grande, agora = modo == "batalha grande", self.agora()
+        self._descansar("castle" if idade >= 3 else "normal", agora)
         calma = agora - self.ultimo_ataque
         if grande or modo == "ataque":
             self.ultimo_ataque = agora
@@ -48,6 +50,16 @@ class Cao:
             self._reagir(dict(evento=BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
         elif modo == "ataque" and calma >= self.cfg["segundos_de_calma"]:
             self._reagir(dict(estado="choque", segundos=self.cfg["choque"]))
+
+    def _descansar(self, repouso, agora):
+        """Muda a cara de repouso. Repete-a de vez em quando: a pagina pode ter recarregado no OBS."""
+        if repouso == self.repouso and agora < self.repouso_em:
+            return
+        self.repouso, self.repouso_em = repouso, agora + self.cfg["segundos_entre_repousos"]
+        try:
+            self.pedir(dict(repouso=repouso))
+        except Exception:
+            self.repouso_em = agora + 300  # sem aviso: a primeira reaccao ja o da
 
     def _reagir(self, dados):
         self.livre_em = self.agora() + self.cfg["segundos_entre_reaccoes"]

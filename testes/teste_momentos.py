@@ -149,7 +149,7 @@ assert avisos([(s, pobre) for s in sobe]) == avisos([(pobre, s) for s in sobe]) 
 assert avisos([(s, s) for s in sobe]) == [(2, CASTLE)]                       # e so para o primeiro
 assert avisos([((700, 150, 2), pobre)] * 5) == avisos([((900, 100, 2), pobre)] * 5) == []  # mais de 700 e de 150
 assert avisos([(pobre, pobre), ((720, 160, 2), pobre), (pobre, pobre)]) == []  # um algarismo mal lido
-assert avisos([(s, (50, 50, 3)) for s in sobe]) == []                        # o outro ja la esta
+assert avisos([(s, (50, 50, 3)) for s in sobe]) == avisos([(pobre, pobre)] + [(s, (50, 50, 3)) for s in sobe[2:4]]) == []                        # o outro ja la esta
 assert avisos([((c, o, None), pobre) for c, o, _ in sobe]) == [(2, CASTLE)]  # brasao por ler, ainda cedo
 assert avisos([((c, o, None), pobre) for c, o, _ in sobe], inicio=1500) == []
 rico = [(n, 720, 3) for n in (820, 880, 940, 1000)]
@@ -158,6 +158,13 @@ assert avisos([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
 assert avisos([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
 assert avisos([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
 assert avisos([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
+m = Momentos()
+m.castelos.ver = lambda *a: 0
+vistas = []
+for n, idade in enumerate((2, 3, 2, 3, None, 3, 3, None, 2)):  # so conta a segunda leitura seguida, e nao volta atras
+    m.ver([(9, 9, idade), (9, 9, 2)], None, {}, {1, 2}, 900 + n, n)
+    vistas.append(m.idade)
+assert vistas == [0, 0, 0, 0, 0, 0, 3, 3, 3], vistas
 momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
                                    recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
 

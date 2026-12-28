@@ -22,7 +22,7 @@ class Momentos:
     def __init__(self, quase=None):
         self.quase = {**QUASE, **(quase or {})}
         self.avisados = set()              # cada aviso, uma vez por partida: e para o primeiro que la chega
-        self.idade = 0                     # a maior que ja se viu a qualquer dos dois
+        self.idade = self.vista = 0        # a maior que ja se viu a qualquer dos dois; conta a segunda leitura
         self.tinha = [None, None]          # (comida, ouro) na ultima leitura boa de cada jogador
         self.recursos = []                 # [(comida, ouro, idade)] nesta leitura
         self.castelos = Castelos()
@@ -61,13 +61,16 @@ class Momentos:
         leitura: basta que a anterior ja andasse perto, senao e um algarismo mal lido.
         """
         self.recursos = ecras.recursos(ecra)
-        self.idade = max([self.idade] + [idade or 0 for _, _, idade in self.recursos])
+        maior = max(idade or 0 for _, _, idade in self.recursos)
+        if maior == self.vista:
+            self.idade = max(self.idade, maior)
+        self.vista = maior
         novos = []
         for lado, (comida, ouro, idade) in enumerate(self.recursos):
             if None in (comida, ouro):
                 continue
             antes, self.tinha[lado], aviso = self.tinha[lado], (comida, ouro), None
-            if self.idade < 3 and (idade or self.relogio < SEM_IDADE):
+            if max(self.idade, maior) < 3 and (idade or self.relogio < SEM_IDADE):
                 aviso = CASTLE
             elif self.idade == 3 and idade == 3:
                 aviso = IMPERIAL
