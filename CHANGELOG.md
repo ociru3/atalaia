@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.2.2 (28/12/2026)
+
+- Depois das estatísticas, o CaptureAge fica com a barra de timeline ligada. A barra empurra os controlos para cima: o clique em 2X caía nela, voltava atrás no jogo e a partida seguia a 9.5X. O programa desliga agora a barra antes do jogo seguinte e sempre que a vê ligada.
+- Quando um jogo acaba sem o quadro do resultado, guarda uma imagem do ecrã inteiro em `registos/_falhas`
+
+As estatísticas da 1.2 foram vistas a funcionar no ensaio de 28/12.
+
 ## 1.2.1 (28/12/2026)
 
 - Aviso "Unable to find match. Invalid match ID.": o programa tomava-o por uma partida aberta e ficava cerca de 5 minutos à espera do CaptureAge. Agora reconhece o aviso, carrega em OK, tenta mais uma vez e passa a outro jogo.

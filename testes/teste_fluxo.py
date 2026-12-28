@@ -111,6 +111,17 @@ def estatisticas(img):
     return img
 
 
+def timeline(img):
+    """A barra de timeline ligada, com as cores e medidas da verdadeira."""
+    d, (w, h) = ImageDraw.Draw(img), img.size
+    d.rectangle([0, .9725 * h, w, .981 * h], fill=(17, 17, 17))
+    d.rectangle([0, .9815 * h, w, h], fill=(221, 221, 221))
+    return img
+
+
+assert ecras.timeline(timeline(Image.new("RGB", (2560, 1440), AREIA))) and not ecras.timeline(Image.new("RGB", (2560, 1440), AREIA))
+
+
 def onde(x, y):
     """Que botao das estatisticas esta em (x, y)."""
     if y > .9:
@@ -462,16 +473,22 @@ m.correr()
 assert m.accoes[-1] == "PARAR" and len(m.abertos) == 8, (m.abertos, m.accoes)
 
 # o CaptureAge mostra o resultado: 5 s em cada ecra das estatisticas, volta ao mapa e passa ao jogo seguinte.
+# As estatisticas deixam ligada a barra de timeline, que se desliga antes do jogo seguinte.
 # `abre`: o botao Statistics funciona; `fecha`: quantos cliques em "Return to Map" se perdem
 for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):
     m = Mundo(lambda t: [PT, ELO] if t < 1500 else [], duracao=5000)
-    imagem, clicar, visto, aberto, falhas = m.imagem, m.clicar, [], [], [perdidos]
+    imagem, clicar, visto, aberto, falhas, barra = m.imagem, m.clicar, [], [], [perdidos], []
     def com_resultado(*a, **k):
         img = imagem(*a, **k)
         if aberto:
             return estatisticas(img)
-        return resultado(img) if len(m.abertos) == 1 and m.t > 500 else img
+        img = resultado(img) if len(m.abertos) == 1 and m.t > 500 else img
+        return timeline(img) if barra else img
     def nos_botoes(n, x, y):
+        assert (x, y) != ecras.VELOCIDADE_2X  # com a barra ligada, voltava atras no jogo
+        if n == "c" and (x, y) == ecras.BOTAO_TIMELINE:
+            barra.clear() if barra else barra.append(1)
+            return True
         if n == "c" and aberto:
             visto.append((onde(x, y), m.t))
             if visto[-1][0] == "mapa":
@@ -483,16 +500,36 @@ for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):
             visto.append(("Statistics", m.t))
             if abre:
                 aberto.append(1)
+                barra.append(1)
         return clicar(n, x, y)
     m.imagem, m.jan.clicar = com_resultado, nos_botoes
     m.correr()
     nomes = [n for n, _ in visto]
     assert m.abertos[:2] == ["pt", "elo"] and any("resultado" in l for l in m.log), (m.abertos, m.log)
     assert nomes == (["Statistics", "APM", "Society", "Military"] + ["mapa"] * (perdidos + 1) if abre else ["Statistics"]), nomes
+    assert not barra and sum("timeline" in l for l in m.log) == abre, m.log
     assert not aberto and any("nao apareceram" in l for l in m.log) is not abre
     if abre:
         tempos = [t for _, t in visto[:5]]
         assert all(5 <= b - a < 6.5 for a, b in zip(tempos, tempos[1:])), tempos
+# a barra de timeline ligada a meio de um jogo: desliga-a; se nao conseguir, segue sem carregar no 2X
+for funciona in (True, False):
+    m = Mundo(lambda t: [PT] if t < 600 else [])
+    imagem, clicar, barra, cliques = m.imagem, m.clicar, [1], []
+    def com_barra(*a, **k):
+        img = imagem(*a, **k)
+        return timeline(img) if barra and m.t > 200 else img
+    def desligar(n, x, y):
+        assert (x, y) != ecras.VELOCIDADE_2X
+        if (x, y) == ecras.BOTAO_TIMELINE:
+            cliques.append(m.t)
+            if funciona:
+                barra.clear()
+            return True
+        return clicar(n, x, y)
+    m.imagem, m.jan.clicar = com_barra, desligar
+    m.correr()
+    assert len(cliques) == (1 if funciona else 3) and m.abertos == ["pt"] and m.accoes[-3:] == FIM, (cliques, m.abertos, m.log)
 # o ecra deixa de se poder ler a meio das estatisticas: segue para o jogo seguinte
 m = Mundo(lambda t: [PT, ELO] if t < 1500 else [], duracao=5000)
 imagem, clicar, partido = m.imagem, m.clicar, []

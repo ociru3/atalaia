@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.2.1"
+VERSAO = "1.2.2"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -291,7 +291,7 @@ class Realizador:
             do_ecra = self.mostrar_captureage()
             self.dormir(5)
             try:
-                if do_ecra and ecras.separadores(self.jan.fotografar(self.jan.CAPTUREAGE)):
+                if do_ecra:
                     self.fechar_estatisticas()  # tapam o minimapa
                 actual = minimapa.pixeis(self.mapa(do_ecra), cores)
             except Exception:
@@ -332,18 +332,27 @@ class Realizador:
     def fechar_estatisticas(self):
         """Volta ao mapa, para o minimapa do jogo seguinte se poder ler."""
         ca = self.jan.CAPTUREAGE
-        for _ in range(3):
+        for _ in range(5):
             if not self.mostrar_captureage():
                 break
             imagem = self.jan.fotografar(ca)
-            if not ecras.separadores(imagem):
+            if ecras.separadores(imagem):
+                botao = ecras.voltar_ao_mapa(imagem)
+                if botao:
+                    self.jan.clicar(ca, *botao)
+            elif not self.desligar_timeline(imagem):
                 return True
-            botao = ecras.voltar_ao_mapa(imagem)
-            if botao:
-                self.jan.clicar(ca, *botao)
-            self.dormir(1)
+            self.dormir(2)
         log("Nao consegui confirmar que as estatisticas fecharam.")
         return False
+
+    def desligar_timeline(self, imagem):
+        """As estatisticas deixam ligada a barra de timeline, que desvia o minimapa e o 2X. True se a estava a desligar."""
+        if not ecras.timeline(imagem):
+            return False
+        if self.jan.clicar(self.jan.CAPTUREAGE, *ecras.BOTAO_TIMELINE):
+            log("A barra de timeline do CaptureAge estava ligada: desliguei-a.")
+        return True
 
     def acompanhar(self, jogo, endereco=""):
         notas = registo.Registo(jogo, endereco, self.cfg)
@@ -362,7 +371,7 @@ class Realizador:
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, modo, ultimo_clique, clicado, tentado = True, None, None, None, 0, -99
-        em_combate, travagens, travado = False, 0, -99
+        em_combate, travagens, travado, barras, barra = False, 0, -99, 0, -99
         self.mostrar_captureage()
         self.directo = self.ecra_serve(cores)
         log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
@@ -402,8 +411,14 @@ class Realizador:
                     log(f"Estatisticas interrompidas ({e}); sigo para outro jogo.")
                 return
 
+            timeline = ecras.timeline(self.ecra)
+            if timeline and barras < 3 and self.agora() - barra > 5:
+                barras, barra = barras + 1, self.agora()
+                self.desligar_timeline(self.ecra)
+                self.dormir(2)
+                continue
             # Num jogo ja a meio, o CaptureAge comeca do inicio a 9.5X: a 2X ve-se bem e ainda apanha o directo.
-            if travagens < 3 and self.agora() - travado > 5 and ecras.avanco_rapido(self.ecra):
+            if not timeline and travagens < 3 and self.agora() - travado > 5 and ecras.avanco_rapido(self.ecra):
                 if self.jan.clicar(self.jan.CAPTUREAGE, *ecras.VELOCIDADE_2X):
                     travagens, travado = travagens + 1, self.agora()
                     log("CaptureAge em avanco rapido: carreguei em 2X.")
@@ -417,6 +432,8 @@ class Realizador:
             anterior = px
             parado = self.agora() - mexeu
             if parado >= (fim["segundos_parado"] if not na_lista else fim["segundos_parado_na_lista"]):
+                self.foto = self.ecra  # para se ver porque nao se reconheceu o quadro do resultado
+                self.guardar_foto()
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             movimento = tensao.ver(mapa, self.agora(), px)

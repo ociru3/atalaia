@@ -116,6 +116,20 @@ def vitoria(img):
 VELOCIDADE_2X = (.4515, .986)  # primeira seta a direita do botao de tocar, no CaptureAge
 
 
+BOTAO_TIMELINE = (.610, .928)  # liga e desliga a barra; a posicao e a de quando ela esta ligada
+
+
+def timeline(img):
+    """A barra de timeline do CaptureAge esta ligada, ao fundo da janela.
+
+    Empurra os controlos para cima: onde costuma estar o 2X fica a barra, e um clique ai volta atras no jogo.
+    Reconhece-se pela faixa preta lisa entre os controlos e a barra, que atravessa o minimapa.
+    """
+    w, h = img.size
+    pontos = [img.getpixel((int((.385 + .005 * n) * w), int(y * h)))[:3] for y in (.9765, .979) for n in range(46)]
+    return all(max(p) <= 26 and max(p) - min(p) <= 6 for p in pontos)
+
+
 def avanco_rapido(img):
     """O CaptureAge esta a acelerar para apanhar o directo ("9.5X").
 
