@@ -6,7 +6,7 @@ EVENTO = "moe-cao"
 BATALHA = "batalha_grande"
 AVISOS = ("castle_em_breve", "imperial_em_breve")  # uma vez por partida: esperam a vez dele em vez de se perderem
 CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
-NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=30, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
+NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
