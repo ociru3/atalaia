@@ -7,6 +7,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/autostream.py` | Fluxo da live: escolher, abrir, acompanhar, passar à seguinte e fechar |
 | `atalaia/camara.py` | O que os dois modos partilham: ler a janela do CaptureAge, decidir e mover a câmara, esperar e pausar |
 | `atalaia/assistente.py` | Só a câmara, para quem transmite à mão (`iniciar-current.bat`) |
+| `atalaia/cao.py` | Decide quando o cão da live reage ao jogo |
 | `atalaia/cla.py` | Partidas a decorrer dos membros do clã |
 | `atalaia/escolha.py` | Regras de escolha da partida e do jogador a seguir |
 | `atalaia/minimapa.py` | Leitura do minimapa: piscos, movimento e bases |

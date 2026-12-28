@@ -29,6 +29,12 @@
     "ficheiro": "apoio/cartao-apoio-qr.webm",
     "ate_ao_minuto": 8
   },
+  "cao": {
+    "furia": 8,
+    "choque": 4,
+    "segundos_de_calma": 30,
+    "segundos_entre_reaccoes": 20
+  },
   "assistente": {
     "segundos_depois_de_mexer": 5
   },

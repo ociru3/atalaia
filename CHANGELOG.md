@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.6 (28/12/2026)
+
+- O cão da live, uma fonte Browser no OBS, reage ao jogo: fúria nas batalhas grandes e susto no primeiro ataque depois de um período calmo. Entre duas reacções passam pelo menos 20 segundos. Só com `iniciar.bat`; o assistente continua sem mexer no OBS.
+
 ## 1.5 (28/12/2026)
 
 - Passagem entre jogos mais curta. Demorava 48 segundos, quase tudo esperas fixas. Agora a lista de partidas recarrega enquanto se vê o resultado, e cada ecrã do jogo e do CaptureAge avança assim que é reconhecido.

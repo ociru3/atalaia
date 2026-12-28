@@ -14,6 +14,9 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cla.seguidos` | Jogos do clã seguidos antes de um da lista geral |
 | `cla.segundos_ate_abrir` | Idade a partir da qual uma partida do clã abre a espectadores |
 | `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
+| `cao.furia`, `cao.choque` | Quantos segundos dura cada expressão do cão. Apagar o bloco `cao` desliga as reacções |
+| `cao.segundos_de_calma` | Tempo sem ataques para o seguinte o assustar |
+| `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
 | `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |

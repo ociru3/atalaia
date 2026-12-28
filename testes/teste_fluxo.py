@@ -156,7 +156,7 @@ class Mundo:
                                    fotografar=self.fotografar, a_frente=lambda n: self.frente if n == "c" else not self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
-        self.adiantados = 0
+        self.adiantados, self.reaccoes = 0, []
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -172,6 +172,7 @@ class Mundo:
 
     # site
     def adiantar(self): self.adiantados += 1
+    def cao(self, estado, segundos): self.reaccoes.append(estado)
     def jogos(self, recarregar=False, insistir=True): return copy.deepcopy(self.plano(self.t))
     def endereco(self, j): return None if j.get("sem_link") else "aoe2de://1/" + j["id"]
 

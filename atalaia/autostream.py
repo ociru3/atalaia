@@ -19,8 +19,9 @@ import nome_live
 import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
+from cao import Cao
 
-VERSAO = "1.5"
+VERSAO = "1.6"
 
 
 class LiveDesligada(Exception):
@@ -368,6 +369,7 @@ class Realizador(Observador):
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
+        cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log) if self.cfg.get("cao") else None
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
@@ -440,7 +442,10 @@ class Realizador(Observador):
                 self.guardar_foto()
                 return log("Jogo terminado: nada mexe no minimapa.")
 
-            notas.decisao(*camara.passo(imagens, px, cores), self.prova)
+            decisao = camara.passo(imagens, px, cores)
+            notas.decisao(*decisao, self.prova)
+            if cao:
+                cao.ver(decisao[0])
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 
