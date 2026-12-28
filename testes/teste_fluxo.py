@@ -366,16 +366,25 @@ m = Mundo(lambda t: varios[:1] if t < 3000 else [])
 m.correr(favoritos=ClaFalso(m, lambda t: None))  # sem resposta do site: segue a lista
 assert m.abertos == ["e0"], m.abertos
 
-# cartao de apoio: aparece com o jogo no ar, sai aos 8 minutos do relogio e no fim de cada jogo
+# cartao de apoio: aparece com o jogo no ar, sai aos 8 minutos do relogio e volta quando o jogo termina
 ler = ecras.relogio
-for minuto, acaba, vezes in ((3.5, 900, 2), (12, 900, 0), (None, 900, 0), (3.5, 60, 2)):
+for minuto, acaba, vezes in ((3.5, 900, 3), (12, 900, 1), (None, 900, 1), (3.5, 60, 3)):
     m = Mundo(lambda t: [PT] if t < 600 else [], duracao=acaba)
     ecras.relogio = lambda img, area: None if minuto is None else int(minuto * 60 + 2 * (m.t - m.desde))
     m.correr(apoio="Apoio QR")
     ecras.relogio = ler
-    assert [v for v, _ in m.cartao] == [True, False][:vezes] and m.accoes[-3:] == FIM, (m.cartao, m.log)
-    if vezes and acaba == 900:
+    assert [v for v, _ in m.cartao] == [True, False, True][:vezes] and m.accoes[-3:] == FIM, (m.cartao, m.log)
+    if vezes == 3:
         assert abs(m.cartao[1][1] - m.desde - 135) < 15, (m.cartao, m.desde)
+# entre dois jogos fica no ecra; se o seguinte ja vai a meio, ou nao se le o relogio dele, sai
+for segundo, cartao in ((210, [True, False, True, False, True]), (900, [True, False, True, False, True]), (None, [True, False, True, False, True])):
+    m = Mundo(lambda t: [PT] if t < 600 else [ELO] if t < 1800 else [])
+    ecras.relogio = lambda img, area: (None if segundo is None and m.jogo == 2 else int((segundo if m.jogo == 2 else 210) + 2 * (m.t - m.desde)))
+    m.correr(apoio="Apoio QR")
+    ecras.relogio = ler
+    assert m.abertos == ["pt", "elo"] and [v for v, _ in m.cartao] == cartao, (segundo, m.cartao, m.log)
+    if segundo != 210:
+        assert m.cartao[3][1] - m.desde < 95, (segundo, m.cartao, m.desde)
 # o OBS recusa mostrar o cartao: a live continua sem ele
 m = Mundo(lambda t: [PT, ELO] if t < 1800 else [])
 def recusa(*a): raise RuntimeError("fonte apagada")

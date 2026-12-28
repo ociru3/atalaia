@@ -4,9 +4,11 @@ Sem ordens, a pagina comenta sozinha. Aqui so se decide quando reage; um erro nu
 """
 EVENTO = "moe-cao"
 BATALHA = "batalha_grande"
-AVISOS = ("castle_em_breve", "imperial_em_breve")  # uma vez por partida: esperam a vez dele em vez de se perderem
+AVISOS = ("castle_em_breve", "imperial_em_breve", "primeiro_ataque", "tc_parado")  # uma vez por partida: esperam a vez dele em vez de se perderem
 CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
-NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, segundos_entre_repousos=30, tropas_batalha_grande=30)  # opcoes que um config.json antigo nao tem
+FALA = 4  # segundos: a voz dele numa batalha dura 3, e entretanto a pagina nao ouve mais nada
+NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, segundos_entre_repousos=30,
+             tropas_batalha_grande=30, piscos_batalha=4)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
@@ -17,39 +19,34 @@ class Cao:
         self.livre_em = 0                # antes disto nao volta a reagir a camara
         self.momento_em = 0              # nem a um grande momento, que passa a frente
         self.repouso, self.repouso_em = None, 0  # a cara que tem quando nada acontece, e quando se lhe disse
-        self.aviso = None                # (nome, ate quando ainda vem a tempo)
-        self.ultimo_ataque = agora()     # a partida comeca calma
+        self.fila = []                   # [(nome, ate quando ainda vem a tempo)]
         self.ja_reagiu = False           # uma furia por batalha
 
-    def ver(self, modo, momentos=(), contas=(None, None), idade=0):
-        """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos`, `contas` e `idade`: ver `Momentos`."""
+    def ver(self, modo, momentos=(), contas=(None, None), idade=0, piscos=0, tarde=()):
+        """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos`, `contas`, `idade` e `tarde`: ver `Momentos`.
+
+        `piscos`: quantos ataques ha ao mesmo tempo na regiao com mais. A camara contenta-se com menos do que o cao.
+        """
         grande, agora = modo == "batalha grande", self.agora()
         self._descansar("castle" if idade >= 3 else "normal", agora)
-        calma = agora - self.ultimo_ataque
-        if grande or modo == "ataque":
-            self.ultimo_ataque = agora
         if not grande:
             self.ja_reagiu = False
-        for nome in momentos:
-            if nome in AVISOS:
-                self.aviso = nome, agora + self.cfg["segundos_de_aviso"]
-        nome = next((m for m in momentos if m not in AVISOS), None)
+        self.fila += [(nome, agora + (self.cfg["segundos_de_aviso"] if nome in AVISOS else FALA)) for nome in momentos]
+        self.fila = [(nome, ate) for nome, ate in self.fila if agora <= ate and nome not in tarde]
+        self.fila.sort(key=lambda m: m[0] in AVISOS)  # primeiro o que acabou de acontecer
         if agora >= self.momento_em:
-            if not nome and self.aviso:
-                (nome, ate), self.aviso = self.aviso, None
-                nome = nome if agora <= ate else None
-            if nome:
+            if self.fila:
+                nome = self.fila.pop(0)[0]
                 self.momento_em = agora + self.cfg["segundos_a_cantar" if nome in CANTA else "segundos_entre_momentos"]
                 return self._reagir(dict(evento=nome))
         if agora < self.livre_em:
             return
-        if grande and not self.ja_reagiu:
+        if grande and piscos >= self.cfg["piscos_batalha"] and not self.ja_reagiu:
             self.ja_reagiu = True
             tropas = [c[0] for c in contas if c]
             muitas = len(tropas) == 2 and min(tropas) >= 8 and sum(tropas) >= self.cfg["tropas_batalha_grande"]
+            self.momento_em = agora + FALA
             self._reagir(dict(evento=BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
-        elif modo == "ataque" and calma >= self.cfg["segundos_de_calma"]:
-            self._reagir(dict(estado="choque", segundos=self.cfg["choque"]))
 
     def _descansar(self, repouso, agora):
         """Muda a cara de repouso. Repete-a de vez em quando: a pagina pode ter recarregado no OBS."""

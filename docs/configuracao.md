@@ -14,8 +14,8 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cla.seguidos` | Jogos do clã seguidos antes de um da lista geral |
 | `cla.segundos_ate_abrir` | Idade a partir da qual uma partida do clã abre a espectadores |
 | `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
-| `cao.furia`, `cao.choque` | Quantos segundos dura cada expressão do cão. Apagar o bloco `cao` desliga as reacções |
-| `cao.segundos_de_calma` | Tempo sem ataques para o seguinte o assustar |
+| `cao.furia` | Quantos segundos dura a fúria do cão numa batalha. Apagar o bloco `cao` desliga as reacções |
+| `cao.piscos_batalha` | Ataques ao mesmo tempo na mesma zona para o cão reagir. A câmara usa `ataques.piscos_batalha` |
 | `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
 | `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (castelo negado, tiro de mangonel, aldeão morto pelo javali) |
 | `cao.segundos_a_cantar` | Silêncio que o programa guarda depois de um momento em que o cão canta |
@@ -29,7 +29,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `favoritos.antes_do_cla` | Favoritos à frente do clã; com `false`, entram só na vez da lista |
 | `apoio.ficheiro` | Vídeo do cartão de apoio. Vazio, ou sem o ficheiro, não há cartão |
 | `apoio.fonte` | Nome da fonte no OBS, na cena do jogo. O programa cria-a se faltar, com o vídeo a 1:1 numa tela de 2560x1440. Se já existir, a posição, o tamanho e o vídeo que tiver no OBS mandam |
-| `apoio.ate_ao_minuto` | Minuto do relógio do jogo em que o cartão sai |
+| `apoio.ate_ao_minuto` | Minuto do relógio do jogo em que o cartão sai. Volta quando o jogo termina |
 | `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
 | `ataques.imagens`, `segundos_entre_imagens` | Quantas imagens compara para ver os piscos, e com que intervalo |
 | `ataques.troca` | Segundos até saltar para outro ataque |

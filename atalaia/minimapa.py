@@ -249,12 +249,13 @@ class Ataques:
         self.anteriores = []  # cores das ultimas leituras, para saber o que se mexe
         self.actual, self.desde, self.visitas = None, 0, []
         self.novos, self.regioes = [], []  # ultima leitura, para o registo
+        self.juntos = 0  # quantos piscos teve ao mesmo tempo a regiao com mais
 
     def _regioes(self, tamanho, vivas):
         w, h = tamanho
         moveis = [(x / w, y / h) for (x, y), c in vivas.items() if any(a.get((x, y)) != c for a in self.anteriores)]
         livres = [p for _, lista in self.vistos for p in lista]
-        out = []
+        out, self.juntos = [], 0
         while livres:
             # o ponto com mais piscos a volta e o centro da regiao
             centro_ = max(livres, key=lambda p: sum(1 for q in livres if _perto(p, q)))
@@ -262,6 +263,7 @@ class Ataques:
             livres = [p for p in livres if p not in grupo]
             meio = (sum(p[0] for p in grupo) / len(grupo), sum(p[1] for p in grupo) / len(grupo))
             juntos = max(sum(1 for p in lista if _perto(centro_, p)) for _, lista in self.vistos)
+            self.juntos = max(self.juntos, juntos)
             unidades = sum(1 for m in moveis if _perto(m, meio)) + sum(p[2] for p in grupo) / len(self.vistos)
             out.append((juntos >= self.piscos_batalha, unidades, meio))
         return sorted(out, reverse=True)
@@ -275,7 +277,7 @@ class Ataques:
         regioes = self.regioes = self._regioes(tamanho, vivas) if self.vistos else []
         self.anteriores = (self.anteriores + [vivas])[-5:]
         if not regioes:
-            self.actual = None
+            self.actual, self.juntos = None, 0
             return None
         aqui = next((r for r in regioes if self.actual and _perto(r[2], self.actual)), None)
         if aqui is None:

@@ -11,7 +11,7 @@ import castelos
 import ecras
 import momentos
 from castelos import Castelos
-from momentos import CASTELO, CASTLE, IMPERIAL, JAVALI, MANGONEL, Momentos
+from momentos import CASTELO, CASTLE, IMPERIAL, JAVALI, MANGONEL, PARADO, PRIMEIRO, Momentos
 
 TERRENO, VERMELHO, AZUL = (92, 142, 70), (170, 35, 0), (40, 40, 160)
 
@@ -158,6 +158,65 @@ assert avisos([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
 assert avisos([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
 assert avisos([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
 assert avisos([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
+# o aviso e para antes do clique
+assert avisos([((650, 160, 2), pobre), ((20, 10, 2), pobre), ((650, 100, 2), pobre), ((720, 160, 2), pobre)]) == []
+m = Momentos()
+assert CASTLE not in m.tarde
+
+
+# --- Town Center parado
+def parado(aldeoes, comida=lambda t: 100, ouro=lambda t: 100, idade=lambda t: 1, ate=700, passo=6, inicio=200, buraco=()):
+    """`aldeoes(t)` etc.: o que o topo mostra ao segundo `t` do jogo, para o jogador da direita."""
+    m, achados = Momentos(), []
+    m.castelos.ver = lambda *a: 0
+    for t in range(inicio, ate, passo):
+        momentos.ecras = type("E", (), dict(
+            contas=staticmethod(lambda e: [(1, t // 25), None if t in buraco else (1, aldeoes(t))]), mangoneis=staticmethod(lambda e: [False, False]),
+            recursos=staticmethod(lambda e: [(100, 100, idade(t)), (comida(t), ouro(t), idade(t))])))
+        achados += [(t, a) for a in m.ver(None, None, {}, {1, 2}, t, t) if a == PARADO]
+    return achados
+
+
+sempre = lambda t: t // 25
+assert parado(sempre) == []
+f = parado(lambda t: min(t, 300) // 25)  # o ultimo nasce aos 300: 120 de folga e 25 de Loom
+assert len(f) == 1 and 445 <= f[0][0] <= 455, f
+assert parado(lambda t: min(t, 300) // 25 + max(0, t - 425) // 25) == []     # voltou a produzir a tempo
+# a passagem para Feudal ocupa-o 130 segundos, e as vezes mais o Loom
+feudal = dict(aldeoes=lambda t: min(t, 300) // 25 + max(0, t - 455) // 25, comida=lambda t: 520 if t < 325 else 30, idade=lambda t: 1 if t < 455 else 2)
+assert parado(**feudal) == []
+f = parado(**{**feudal, "aldeoes": lambda t: min(t, 300) // 25}, ate=900)    # e depois de la chegar nao fez mais nada
+assert len(f) == 1 and 650 <= f[0][0] <= 662, f
+# a clicar Castle, ate ela chegar
+castle = dict(comida=lambda t: 820 if t < 400 else 30, ouro=lambda t: 230 if t < 400 else 20, idade=lambda t: 2 if t < 560 else 3)
+assert parado(lambda t: min(t, 390) // 25, **castle, ate=900) == []
+assert parado(lambda t: min(t, 300) // 25, buraco=range(380, 420)) == []      # sem ver, nao conclui
+assert parado(lambda t: min(t, 300) // 25, idade=lambda t: None) == []
+assert parado(lambda t: 3, idade=lambda t: 1) == []                          # nunca se viu nascer nenhum: pode nem haver Town Center
+
+
+# --- primeiro ataque
+def primeiro(px, inicio=300, vezes=3, piscos=((.5, .5, 4),)):
+    m = Momentos()
+    m.castelos.ver = lambda *a: 0
+    return [a for n in range(vezes) for a in m.ver(None, None, px, {1, 2}, inicio + 6 * n, n, piscos) if a == PRIMEIRO]
+
+
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+                                   recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
+m = Momentos()
+assert not m.a_cacar                                                         # sem relogio nao se sabe
+m.castelos.ver = lambda *a: 0
+for relogio, caca in ((300, True), (880, True), (900, False)):
+    m.ver(None, None, {}, {1, 2}, relogio, relogio)
+    assert m.a_cacar is caca
+dele, meu = {(150, 74): 1, (151, 74): 1}, {(156, 76): 2, (156, 77): 2}
+assert primeiro(dele | meu) == [PRIMEIRO]                                    # uma vez so
+assert primeiro(dele) == primeiro(dele | {(190, 76): 2, (190, 77): 2}) == []  # a cacar
+assert primeiro(dele | meu, piscos=()) == primeiro(dele | meu, inicio=900) == []
+
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+                                   recursos=staticmethod(lambda e: list(e))))
 m = Momentos()
 m.castelos.ver = lambda *a: 0
 vistas = []

@@ -22,7 +22,7 @@ from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
 from momentos import Momentos
 
-VERSAO = "1.9"
+VERSAO = "1.10"
 
 
 class LiveDesligada(Exception):
@@ -325,10 +325,12 @@ class Realizador(Observador):
 
     def acompanhar(self, jogo, endereco=""):
         notas = registo.Registo(jogo, endereco, self.cfg)
+        acabou = False
         try:
             self._acompanhar(jogo, notas)
+            acabou = True
         finally:
-            self.por_apoio(False)
+            self.por_apoio(acabou)  # entre jogos fica no ecra, ate ao fim da Dark Age do seguinte
             notas.fechar(self.cfg["registo"]["gravacoes"])
 
     def por_apoio(self, visivel):
@@ -345,9 +347,9 @@ class Realizador(Observador):
                 self.apoio = None
 
     def apoio_na_dark_age(self, estado):
-        """O cartao aparece so no inicio do jogo, enquanto o relogio nao chega ao fim da Dark Age.
+        """O cartao aparece no inicio do jogo, enquanto o relogio nao chega ao fim da Dark Age.
 
-        `estado`: [ultima leitura do relogio, quando foi lida, ja acabou, leitura por confirmar].
+        `estado`: [ultima leitura do relogio, quando foi lida, ja acabou, leitura por confirmar, inicio].
         Precisa de duas leituras seguidas que batam certo; entre leituras conta a 2X.
         """
         if not self.apoio or estado[2]:
@@ -358,17 +360,19 @@ class Realizador(Observador):
                 estado[:2] = lido, self.agora()
             estado[3] = lido
         if estado[0] is None:
+            if self.agora() - estado[4] > 30:
+                self.por_apoio(False)  # vinha do jogo anterior, e sem relogio nao se sabe quando o tirar
             return
         estado[2] = estado[0] + 2 * (self.agora() - estado[1]) >= self.cfg["apoio"]["ate_ao_minuto"] * 60
         self.por_apoio(not estado[2])
 
-    def ver_momentos(self, momentos, px, cores, timeline, notas):
-        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve. Um erro aqui nunca para a camara."""
+    def ver_momentos(self, momentos, px, cores, timeline, notas, piscos=()):
+        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve, primeiro ataque, Town Center parado. Um erro aqui nunca para a camara."""
         if timeline:
             return []  # a barra empurra o minimapa para cima
         try:
             relogio = ecras.relogio(self.ecra, self.cfg["registo"]["relogio"])
-            grandes = momentos.ver(self.ecra, self.mapa_inteiro(), px, cores, relogio, self.agora())
+            grandes = momentos.ver(self.ecra, self.mapa_inteiro(), px, cores, relogio, self.agora(), piscos)
         except Exception as e:
             if not momentos.avisou:
                 momentos.avisou = True
@@ -389,7 +393,7 @@ class Realizador(Observador):
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
         travagens, travado, barras, barra = 0, -99, 0, -99
-        dark_age = [None, 0, False, None]
+        dark_age = [None, 0, False, None, inicio]
         self.mostrar_captureage()
         self.directo = self.ecra_serve(cores)
         log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
@@ -421,7 +425,7 @@ class Realizador(Observador):
             self.apoio_na_dark_age(dark_age)
             botoes = ecras.vitoria(self.ecra)
             if botoes:
-                self.por_apoio(False)
+                self.por_apoio(True)
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
                 log("Jogo terminado: o CaptureAge mostrou o resultado.")
                 self.recs.adiantar()
@@ -458,10 +462,10 @@ class Realizador(Observador):
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             decisao = camara.passo(imagens, px, cores)
-            grandes = self.ver_momentos(momentos, px, cores, timeline, notas) if cao else []
+            grandes = self.ver_momentos(momentos, px, cores, timeline, notas, camara.ataques.novos) if cao else []
             notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos)
             if cao:
-                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade)
+                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, 0 if momentos.a_cacar else camara.ataques.juntos, momentos.tarde)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 

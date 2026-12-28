@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.10 (29/12/2026)
+
+- Avisos de Castle e de Imperial só antes do clique. Se alguém já clicou, o cão não diz nada.
+- O cão só reage a uma batalha com mais de 3 ataques ao mesmo tempo na mesma zona, e nunca a uma caçada. A câmara continua a contentar-se com 3.
+- O susto depois de 30 segundos de calma acabou. Há um evento para o primeiro ataque do jogo, com unidades dos dois jogadores.
+- O cartão de apoio volta quando o jogo termina e fica até ao fim da Dark Age do seguinte.
+- Evento novo: Town Center parado mais de 2 minutos, antes da Castle Age.
+
 ## 1.9 (29/12/2026)
 
 - Quando o primeiro jogador entra na Castle Age, a cara de repouso do cão muda. Volta à normal na partida seguinte.
