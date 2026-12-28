@@ -8,6 +8,7 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import datetime
+from http.client import HTTPException
 
 API = "https://data.aoe2companion.com/api/"
 RANKED = ("rm_1v1", "ew_1v1", "dm_1v1")
@@ -43,7 +44,7 @@ class Cla:
                 return []
             r = self.buscar("matches", dict(profile_ids=",".join(map(str, sorted(membros))), use_enums="true", page=1, per_page=50))
             return self._a_decorrer(r["matches"], membros)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
             return None
 
     def _a_decorrer(self, partidas, membros):

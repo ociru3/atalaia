@@ -42,6 +42,19 @@ def manter_acordado():
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x1 | 0x2)
 
 
+def unico():
+    """False se este programa ja estiver a correr noutra janela: os dois disputavam o rato.
+
+    O Windows larga o nome sozinho quando o programa acaba, mesmo que seja fechado a forca.
+    """
+    global _nome
+    nucleo = ctypes.WinDLL("kernel32", use_last_error=True)
+    nucleo.CreateMutexW.restype = wintypes.HANDLE
+    nucleo.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    _nome = nucleo.CreateMutexW(None, False, "Atalaia")
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
 k = ctypes.windll.kernel32
 k.GlobalAlloc.restype = k.GlobalLock.restype = u.GetClipboardData.restype = ctypes.c_void_p
 k.OpenProcess.restype = wintypes.HANDLE

@@ -73,6 +73,11 @@ def mudancas(a, b):
                if a.get(p) != b.get(p) and DESCONHECIDO not in (a.get(p), b.get(p)))
 
 
+def parecido(antes, agora):
+    """Duas leituras seguidas do mesmo minimapa, ja desenhado."""
+    return bool(antes) and not outro_jogo(antes, agora)
+
+
 def outro_jogo(antes, agora):
     """Verdadeiro se quase nada do que estava no minimapa anterior continua la."""
     uteis = [p for p, c in antes.items() if c != DESCONHECIDO]

@@ -10,28 +10,26 @@ import sys
 import time
 import traceback
 
-import autostream
 import ecras
 import minimapa
 import registo
-from autostream import log
+from autostream import VERSAO
+from camara import PARAR, Camara, Observador, ler_config, log
 
 TIMELINE_SOBE = .0292  # com a barra de timeline ligada, o CaptureAge sobe o minimapa (42 pixeis em 1440)
 SEM_RELOGIO = 6  # segundos sem ler o relogio do jogo: so continua se o minimapa ainda for o mesmo
 
 
-class Assistente(autostream.Realizador):
+class Assistente(Observador):
     def __init__(self, cfg, janelas, dormir=time.sleep, agora=time.monotonic):
-        # Sem OBS, site, nem maneira de abrir programas: mesmo por engano, nao lhes consegue mexer.
-        super().__init__(dict(cfg, segundos_sem_uso_para_sair_da_pausa=float("inf")), None, None, janelas, None, None,
-                         dormir=dormir, agora=agora)
+        super().__init__(dict(cfg, segundos_sem_uso_para_sair_da_pausa=float("inf")), janelas, dormir, agora)
         self.espera_da_pessoa = cfg.get("assistente", {}).get("segundos_depois_de_mexer", 5)
         self.dito = self.notas = None
         self.novo_jogo()
 
     def novo_jogo(self):
         self.fechar_notas()
-        self.camara = autostream.Camara(self.cfg, self.agora, self.ir_para)
+        self.camara = Camara(self.cfg, self.agora, self.ir_para)
         self.cores = minimapa.Cores()
         self.relogio, self.por_confirmar, self.lido_em, self.mapa_certo = None, None, None, None
 
@@ -46,7 +44,7 @@ class Assistente(autostream.Realizador):
             self.dito = texto
             log(texto)
 
-    def mapa(self, do_ecra=True):
+    def mapa(self):
         img, m = self.jan.fotografar(self.jan.CAPTUREAGE), self.cfg["minimapa"]
         sobe = TIMELINE_SOBE if ecras.timeline(img) else 0
         self.zona = dict(m, y0=m["y0"] - sobe, y1=m["y1"] - sobe)
@@ -129,8 +127,10 @@ class Assistente(autostream.Realizador):
 def main():
     import janelas
     sys.stdout.reconfigure(errors="replace")
-    cfg = autostream.ler_config()
-    autostream.PARAR.unlink(missing_ok=True)
+    if not janelas.unico():
+        sys.exit("O Atalaia ja esta a correr noutra janela. Feche-a primeiro.")
+    cfg = ler_config()
+    PARAR.unlink(missing_ok=True)
     janelas.manter_acordado()
     janelas.vigiar_pausa()
     janelas.vigiar_utilizador()
@@ -141,8 +141,11 @@ def main():
 
 if __name__ == "__main__":
     try:
-        log(f"Atalaia {autostream.VERSAO}. Modo: assistente")
+        log(f"Atalaia {VERSAO}. Modo: assistente")
         main()
+    except SystemExit as e:
+        log(f"Parou: {e.code}")
+        raise
     except KeyboardInterrupt:
         log("Assistente terminado.")
     except Exception:

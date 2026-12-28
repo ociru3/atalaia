@@ -11,9 +11,6 @@ import os
 import sys
 import time
 import traceback
-from pathlib import Path
-
-from PIL import Image
 
 import ecras
 import escolha
@@ -21,72 +18,19 @@ import minimapa
 import nome_live
 import registo
 import restream
+from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 
-VERSAO = "1.4"
-RAIZ = Path(__file__).resolve().parent.parent
-CONFIG = RAIZ / "config.json"
-PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
-
-
-def log(msg):
-    linha = f"{time.strftime('%H:%M:%S')}  {msg}"
-    print(linha, flush=True)
-    with open(RAIZ / "autostream.log", "a", encoding="utf-8") as f:
-        f.write(linha + "\n")
+VERSAO = "1.5"
 
 
 class LiveDesligada(Exception):
     """A live foi parada por fora (pelo utilizador ou pelo OBS)."""
 
 
-class Camara:
-    """Decide para onde olhar a partir do minimapa e pede para la ir com `mover`."""
-
-    def __init__(self, cfg, agora, mover, nome="", cor=None):
-        self.cfg, self.agora, self.mover = cfg, agora, mover
-        self.economia_de = "economia" + (f" de {nome}" if nome else "")
-        self.cor = cor if cor != 7 else None
-        self.tensao = minimapa.Tensao(**cfg["tensao"])
-        a = cfg["ataques"]
-        self.ataques = minimapa.Ataques(a["troca"], a["piscos_batalha"], a["tolerancia"])
-        self.economia = minimapa.Economia(cfg["segundos_por_zona_economica"])
-        self.modo, self.ultimo_clique, self.clicado, self.em_combate = None, None, 0, False
-
-    def passo(self, imagens, px, cores):
-        """Uma leitura: `px` sao os pixeis da primeira imagem. Devolve o que o registo precisa de `decisao`."""
-        tamanho = imagens[0].size
-        movimento = self.tensao.ver(imagens[0], self.agora(), px)
-        ataque = self.ataques.ver([minimapa.ler(i, cores) for i in imagens], tamanho, self.agora())
-        if ataque:
-            ponto, novo = ataque[0], "batalha grande" if ataque[1] else "ataque"
-        else:
-            ponto, novo = movimento, "movimento de tropas" if movimento else self.economia_de
-        if not ponto:
-            ponto = self.economia.ver(minimapa.agrupar(px, tamanho), self.cor, self.agora())
-        if novo != self.modo:
-            log(f"Camara: {novo}")
-            self.modo = novo
-        # Nao repete cliques quase no mesmo sitio, para a imagem nao tremer; confirma a cada 30 s.
-        movida = None
-        junto = self.ultimo_clique and _junto(ponto, self.ultimo_clique) if ponto else False
-        # Depois de mostrar um combate, da tempo ao publico para o ver; de zonas calmas sai logo.
-        cedo = self.agora() - self.clicado < (self.cfg["segundos_minimos_no_combate"] if self.em_combate else 0)
-        if ponto and not cedo and not (junto and self.agora() - self.clicado < 30):
-            movida = self.mover(ponto)
-            if movida:
-                self.ultimo_clique, self.clicado, self.em_combate = ponto, self.agora(), ataque is not None
-        unidades = {}
-        for cor in px.values():
-            unidades[cor] = unidades.get(cor, 0) + 1
-        unidades.pop(minimapa.DESCONHECIDO, None)
-        return novo, ponto, movida, self.ataques.novos, self.ataques.regioes, unidades
-
-
-class Realizador:
+class Realizador(Observador):
     def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None):
-        self.cfg, self.recs, self.obs, self.jan, self.abrir = cfg, recs, obs, janelas, abrir
-        self.ensaio, self._dormir, self.agora = ensaio, dormir, agora
-        self.zona = cfg["minimapa"]  # onde esta o minimapa na janela do CaptureAge
+        super().__init__(cfg, janelas, dormir, agora)
+        self.recs, self.obs, self.abrir, self.ensaio = recs, obs, abrir, ensaio
         self.cla, self.cla_seguidos, self.cla_mudo = cla, 0, False  # jogos do cla mostrados de seguida
         self.favoritos, self.favoritos_mudos = favoritos, False
         self.apoio = apoio    # nome da fonte do cartao de apoio no OBS; None: nao ha cartao
@@ -107,27 +51,11 @@ class Realizador:
         self.cena_presa = None  # cena que tem de ficar no ar, mesmo que o OBS mude sozinho
         self.quedas, self.caida = 0, False  # vezes que o OBS perdeu a ligacao durante os jogos
 
-    def dormir(self, segundos):
-        """Espera; com o programa em pausa (Ctrl+Alt+P), so volta quando o retomarem."""
-        self._dormir(segundos)
-        if PARAR.exists():
-            PARAR.unlink()
-            raise KeyboardInterrupt
-        self.segurar_cena()
-        if not self.jan.em_pausa():
-            return
-        log("Em pausa: o PC e seu. Ctrl+Alt+P para retomar.")
-        while self.jan.em_pausa():
-            self._dormir(1)
-            if self.jan.segundos_sem_uso() > self.cfg["segundos_sem_uso_para_sair_da_pausa"]:
-                self.jan.retomar()
-        log("Retomado.")
-
     def por_cena(self, nome, prender=False):
         self.obs.cena(nome)
         self.cena_presa = nome if prender else None
 
-    def segurar_cena(self):
+    def a_cada_espera(self):
         """O "Automatic Scene Switcher" do OBS muda de cena conforme a janela da frente: repoe a que deve estar no ar."""
         if not self.cena_presa:
             return
@@ -163,33 +91,11 @@ class Realizador:
 
     # --- imagem e camara
     def mapa(self, do_ecra=False):
-        return self.recortar(self.jan.fotografar(self.jan.CAPTUREAGE) if do_ecra else self.obs.imagem())
+        return super().mapa() if do_ecra else self.recortar(self.obs.imagem())
 
-    def recortar(self, img):
-        self.ecra, m = img, self.zona
-        w, h = img.size
-        # Amostra sem misturar pixeis: cada unidade ocupa poucos, e a cor pura e que a identifica.
-        return img.crop((int(m["x0"] * w), int(m["y0"] * h), int(m["x1"] * w), int(m["y1"] * h))).resize((307, 151), 0)
-
-    def prova(self):
-        """Relogio do jogo e minimapa numa so imagem, para o registo."""
-        img, m, r = self.ecra, self.zona, self.cfg["registo"]["relogio"]
-        w, h = img.size
-        relogio, mapa = (img.crop((int(c[0] * w), int(c[1] * h), int(c[2] * w), int(c[3] * h)))
-                         for c in (r, (m["x0"], m["y0"], m["x1"], m["y1"])))
-        junta = Image.new("RGB", (mapa.width, mapa.height + relogio.height))
-        junta.paste(relogio, (0, 0))
-        junta.paste(mapa, (0, relogio.height))
-        return junta
-
-    def rajada(self):
-        """Varias imagens seguidas do minimapa, para apanhar os piscos."""
+    def leitor(self):
         do_ecra = self.directo and self.jan.a_frente(self.jan.CAPTUREAGE)
-        imagens = [self.mapa(do_ecra)]
-        for _ in range(self.cfg["ataques"]["imagens"] - 1):
-            self.dormir(self.cfg["ataques"]["segundos_entre_imagens"])
-            imagens.append(self.mapa(do_ecra))
-        return imagens
+        return lambda: self.mapa(do_ecra)
 
     def ecra_serve(self, cores):
         """O minimapa lido do ecra mostra o mesmo que o do OBS."""
@@ -201,20 +107,13 @@ class Realizador:
         except Exception:
             return False
 
-    def na_janela(self, ponto):
-        """Um ponto do minimapa em fraccoes da janela do CaptureAge."""
-        m = self.zona
-        return m["x0"] + ponto[0] * (m["x1"] - m["x0"]), m["y0"] + ponto[1] * (m["y1"] - m["y0"])
-
-    def ir_para(self, ponto):
-        return self.jan.clicar(self.jan.CAPTUREAGE, *self.na_janela(ponto))
-
     # --- passos
     def ecra_do_jogo(self):
         """Em que ecra esta o Age of Empires, ou None se nao se conseguiu ver."""
+        estava = self.jan.a_frente(self.jan.JOGO)
         if not self.jan.trazer(self.jan.JOGO):
             return None
-        self.dormir(2)  # vem minimizado e demora a desenhar
+        self.dormir(.5 if estava else 2)  # se vem minimizado, demora a desenhar
         try:
             self.foto = self.jan.fotografar(self.jan.JOGO)
             visto = ecras.estado(self.foto)
@@ -258,7 +157,7 @@ class Realizador:
             seguidas = seguidas + 1 if self.entrou() else 0
             if self.visto == ecras.AVISO:
                 return None
-            self.dormir(1)
+            self.dormir(2.5)
         if seguidas < 2:
             return False
         limite = self.agora() + 180
@@ -276,6 +175,22 @@ class Realizador:
             self.dormir(1)
         return True
 
+    def esperar_outro_ecra(self, visto):
+        """Depois de um clique, espera so ate o jogo mostrar outro ecra conhecido, duas vezes seguidas; no maximo 5 s.
+
+        Um ecra por reconhecer pode ser o jogo a carregar: nesse caso espera o tempo todo.
+        """
+        limite, anterior = self.agora() + 5, None
+        while self.agora() < limite:
+            self.dormir(.5)
+            try:
+                novo = ecras.estado(self.jan.fotografar(self.jan.JOGO)) if self.jan.a_frente(self.jan.JOGO) else None
+            except Exception:
+                novo = None
+            if novo == anterior and novo not in (None, visto, ecras.OUTRO):
+                return
+            anterior = novo
+
     def voltar_ao_menu(self):
         """Sai da partida anterior ate ao menu principal. Com o jogo fechado nao ha nada a fazer."""
         visto = None
@@ -291,7 +206,7 @@ class Realizador:
                     self.jan.clicar(self.jan.JOGO, *onde)
                 else:
                     self.jan.tecla(0x1B if vez % 3 == 2 else 0x79)  # F10; Esc de vez em quando, para fechar o que estorve
-            self.dormir(3)
+            self.esperar_outro_ecra(visto)
         self.guardar_foto()
         log(f"Nao consegui voltar ao menu principal do jogo (ecra: {visto}).")
         return False
@@ -333,7 +248,7 @@ class Realizador:
         else:
             return False
         # Na versao Xbox nao ha botao no jogo: o CaptureAge detecta sozinho o jogo que se esta a ver.
-        limite, aberto_ca = self.agora() + 240, None
+        limite, aberto_ca, anterior = self.agora() + 240, None, None
         while self.agora() < limite:
             # Pode estar fechado, ou fechar-se a meio da espera; demora ate 1 minuto a mostrar a janela.
             if not self.jan.procurar(self.jan.CAPTUREAGE) and (aberto_ca is None or self.agora() - aberto_ca >= 60):
@@ -341,17 +256,21 @@ class Realizador:
                 self.abrir(os.path.expandvars(ca["programa"]))
                 aberto_ca = self.agora()
             do_ecra = self.mostrar_captureage()
-            self.dormir(5)
+            self.dormir(1)
             try:
                 if do_ecra:
                     self.fechar_estatisticas()  # tapam o minimapa
                 actual = minimapa.pixeis(self.mapa(do_ecra), cores)
             except Exception:
+                anterior = None
                 continue
             unidades = sum(1 for c in actual.values() if c != minimapa.DESCONHECIDO)
-            if unidades >= 8 and minimapa.outro_jogo(antes, actual):
+            novo = unidades >= 8 and minimapa.outro_jogo(antes, actual)
+            # Duas leituras parecidas: uma so pode ser o CaptureAge ainda a desenhar.
+            if novo and anterior and minimapa.parecido(anterior, actual):
                 self.mostrar_captureage()
                 return True
+            anterior = actual if novo else None
         return False
 
     def mostrar_estatisticas(self, altura):
@@ -466,7 +385,7 @@ class Realizador:
                 controlo = self.agora()
                 if self.no_ar and not self.obs.em_directo():
                     raise LiveDesligada
-                lista = None if do_cla(jogo) else self.recs.jogos()
+                lista = None if do_cla(jogo) else self.recs.jogos(insistir=False)
                 if lista is not None:
                     na_lista = any(j["id"] == jogo["id"] for j in lista)
             # Outra janela a tapar o CaptureAge: volta a po-lo a frente (Ctrl+Alt+P para usar o PC).
@@ -488,6 +407,7 @@ class Realizador:
                 self.por_apoio(False)
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
                 log("Jogo terminado: o CaptureAge mostrou o resultado.")
+                self.recs.adiantar()
                 self.dormir(fim["segundos_a_mostrar_o_resultado"])
                 try:
                     self.mostrar_estatisticas(botoes)
@@ -792,8 +712,10 @@ class Realizador:
                     continue
                 self.feitos.add(alvo)
                 nao_abriu = 0
+                ja_la_estava = self.obs.cena_actual() == self.cfg["obs"]["cena_jogo"]
                 self.por_cena(self.cfg["obs"]["cena_jogo"])
-                self.dormir(2)  # o OBS so capta o CaptureAge com a cena activa
+                if not ja_la_estava:
+                    self.dormir(2)  # o OBS so capta o CaptureAge com a cena activa
                 self.registar(jogo, alvo)
                 self.contar(jogo)
                 registo.live_continua()
@@ -845,16 +767,6 @@ def pedir_sessao(recs):
     log("Sessao iniciada no aoe2recs.com.")
 
 
-def _junto(a, b):
-    return abs(a[0] - b[0]) < 0.04 and abs(a[1] - b[1]) < 0.04
-
-
-def ler_config():
-    if not CONFIG.exists():
-        CONFIG.write_text((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"), encoding="utf-8")
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
-
-
 def main():
     import cla as clas
     import fontes
@@ -878,6 +790,8 @@ def main():
 
     cla = clas.Cla(cfg["cla"]) if cfg.get("cla", {}).get("nome") else None
     favoritos = clas.Favoritos(cfg["cla"], RAIZ / "favoritos.txt", log)
+    if not janelas.unico():
+        sys.exit("O Atalaia ja esta a correr noutra janela. Feche-a primeiro.")
     recs = fontes.Recs(cfg["paises_prioritarios"])
     try:
         if modo == "entrar":

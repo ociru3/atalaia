@@ -12,6 +12,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "atalaia"))
 
 import autostream
+import camara
 import ecras
 import escolha
 import nome_live
@@ -152,9 +153,10 @@ class Mundo:
         self.no_obs = None
         self.jan = SimpleNamespace(programa_da_frente=lambda: "outro.exe", CAPTUREAGE="c", JOGO="j", procurar=lambda n: self.ca_aberto if n == "c" else self.jogo_aberto,
                                    jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla,
-                                   fotografar=self.fotografar, a_frente=lambda n: self.frente,
+                                   fotografar=self.fotografar, a_frente=lambda n: self.frente if n == "c" else not self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
+        self.adiantados = 0
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -169,7 +171,8 @@ class Mundo:
     def retomar(self): self.pausado = lambda: False
 
     # site
-    def jogos(self, recarregar=False): return copy.deepcopy(self.plano(self.t))
+    def adiantar(self): self.adiantados += 1
+    def jogos(self, recarregar=False, insistir=True): return copy.deepcopy(self.plano(self.t))
     def endereco(self, j): return None if j.get("sem_link") else "aoe2de://1/" + j["id"]
 
     # jogo e janelas
@@ -254,7 +257,7 @@ class Mundo:
         cfg = autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))
         cfg["intervalo_camara"], cfg["ataques"]["imagens"] = 6, 1  # chega para o fluxo e e mais rapido
         cfg["limites"]["jogos_maximos"] = self.maximo
-        autostream.log = self.log.append
+        autostream.log = camara.log = self.log.append
         r = autostream.Realizador(cfg, self, self, self.jan, self.abrir, self, dormir=self.dormir, agora=lambda: self.t, **kw)
         r.correr()
         return self
@@ -717,7 +720,7 @@ ja_visto(1_001_000, FALCAO, "aoe2de://1/falcao", "ataque")    # interrompido a m
 (antes / "2099-01-01_000000_estragado" / "jogo.json").write_text("{", encoding="utf-8")
 m = Mundo(lambda t: [])
 m.segundos_no_ar = lambda: 2000
-autostream.log = m.log.append
+autostream.log = camara.log = m.log.append
 r = autostream.Realizador(autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8")), m, m, m.jan, m.abrir, m)
 r.retomar_live(antes, lambda: 1_002_000)
 assert r.historico == [(100, "Monoz vs Chart", "Arabia"), (1000, "Falcao vs ChossMx", "Arabia")], (r.historico, m.log)

@@ -11,7 +11,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "atalaia"))
 
 import assistente
-import autostream
+import camara
 import ecras
 import minimapa
 import registo
@@ -82,7 +82,7 @@ class Mundo:
 
     def correr(self, fim=60):
         self.fim = fim
-        assistente.log = autostream.log = self.log.append
+        assistente.log = camara.log = self.log.append
         self.a = assistente.Assistente(CFG, self.jan, dormir=self.dormir, agora=lambda: self.t)
         try:
             self.a.correr()
@@ -98,7 +98,7 @@ m = Mundo().correr()
 assert len(m.cliques) >= 2 and m.a.cores.actuais() == {1, 2}, (m.cliques, m.a.cores.actuais())
 z = CFG["minimapa"]
 assert all(z["x0"] < x < z["x1"] and z["y0"] < y < z["y1"] for _, x, y in m.cliques)
-assert m.a.obs is None and m.a.recs is None and m.a.painel is None
+assert not any(hasattr(m.a, n) for n in ("obs", "recs", "painel", "abrir"))  # nao tem como lhes mexer
 assert not list(registo.PASTA.glob("*/jogo.json")) and list(registo.PASTA.glob("_assistente/*/jogo.json"))
 
 # azul-turquesa e roxo, com a cor desbotada que o CaptureAge lhes da

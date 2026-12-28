@@ -32,7 +32,7 @@ Fechar a janela, Ctrl+C ou criar o ficheiro `parar.txt` param só o programa. A 
 3. Mexa no rato quando quiser a câmara. O assistente continua 5 segundos depois de parar (`assistente.segundos_depois_de_mexer`).
 4. **Ctrl+Alt+P** pausa até carregar outra vez. Fechar a janela preta acaba o assistente; a live não é afectada.
 
-No fim da partida, o assistente espera. Quando abrir outra, recomeça sozinho. Não o use ao mesmo tempo que `iniciar.bat`.
+No fim da partida, o assistente espera. Quando abrir outra, recomeça sozinho. Não corre ao mesmo tempo que `iniciar.bat`: o segundo a abrir avisa e fecha.
 
 ## Quando algo falha
 

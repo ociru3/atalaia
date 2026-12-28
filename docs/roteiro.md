@@ -11,5 +11,4 @@ Melhorias registadas para depois da 1.0, por ordem de importância. Nenhuma est�
 
 - Título e descrição sem depender de cliques no OBS
 - Funcionar com outras resoluções de ecrã
-- Uma segunda fonte de partidas, para quando o aoe2recs.com estiver em baixo
-- Separar o fluxo da live e o acompanhamento da partida em ficheiros diferentes
+- Uma segunda fonte para a lista geral de partidas, para quando o aoe2recs.com estiver em baixo

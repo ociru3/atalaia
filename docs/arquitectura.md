@@ -5,6 +5,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Ficheiro | Função |
 | --- | --- |
 | `atalaia/autostream.py` | Fluxo da live: escolher, abrir, acompanhar, passar à seguinte e fechar |
+| `atalaia/camara.py` | O que os dois modos partilham: ler a janela do CaptureAge, decidir e mover a câmara, esperar e pausar |
 | `atalaia/assistente.py` | Só a câmara, para quem transmite à mão (`iniciar-current.bat`) |
 | `atalaia/cla.py` | Partidas a decorrer dos membros do clã |
 | `atalaia/escolha.py` | Regras de escolha da partida e do jogador a seguir |
@@ -35,4 +36,4 @@ Cada partida cria uma pasta em `registos/` com `jogo.json` (jogadores, mapa e no
 
 - As posições no ecrã foram medidas a 2560x1440. Uma actualização do jogo, do CaptureAge ou do Restream pode obrigar a acertá-las.
 - O título e a descrição dependem de cliques no painel do Restream dentro do OBS.
-- O aoe2recs.com é a única fonte de partidas. O programa lê só a página, porque o site pede aos robôs que não usem a API.
+- As partidas do clã e dos favoritos vêm do aoe2companion.com; as restantes, só do aoe2recs.com. Aí o programa lê só a página, porque o site pede aos robôs que não usem a API.

@@ -5,11 +5,13 @@ async (procurado) => {
     const j = await fetch(`https://api.iconify.design/${set}.json?icons=${nomes.join(',')}`).then(r => r.json());
     return Object.entries(j.icons).map(([k, v]) => [[...v.body.matchAll(/ d="([^"]+)"/g)].map(m => m[1]).join('|'), k]);
   };
-  window.__bandeiras ??= new Map(await icones('flagpack', window.__paises));
-  window.__numeros ??= new Map((await icones('mdi', [1, 2, 3, 4, 5, 6, 7, 8].map(n => `numeric-${n}-box`)))
-    .map(([s, k]) => [s, +k.split('-')[1]]));
+  // Sem estes desenhos (outro site) nao se sabe a cor nem o pais, mas os jogos leem-se na mesma.
+  const nenhum = () => null;
+  window.__bandeiras ??= await icones('flagpack', window.__paises).then(l => new Map(l), nenhum);
+  window.__numeros ??= await icones('mdi', [1, 2, 3, 4, 5, 6, 7, 8].map(n => `numeric-${n}-box`))
+    .then(l => new Map(l.map(([s, k]) => [s, +k.split('-')[1]])), nenhum);
   const sig = s => s ? [...s.querySelectorAll('path')].map(p => p.getAttribute('d')).join('|') : '';
-  const bandeira = el => [...el.querySelectorAll('svg')].map(s => window.__bandeiras.get(sig(s))).find(Boolean) || '';
+  const bandeira = el => [...el.querySelectorAll('svg')].map(s => window.__bandeiras?.get(sig(s))).find(Boolean) || '';
   const lista = [...document.querySelectorAll('table')]
     .find(t => /Rating/.test(t.innerText) && /Status/.test(t.innerText));
   const emStream = new Set();
@@ -25,7 +27,7 @@ async (procurado) => {
     const jogadores = [];
     for (const tr of t.querySelectorAll('tr.player')) {
       const c = tr.cells, nome = c[1].innerText.trim();
-      jogadores.push({ cor: window.__numeros.get(sig(c[0].querySelector('svg'))) || null,
+      jogadores.push({ cor: window.__numeros?.get(sig(c[0].querySelector('svg'))) || null,
         pais: bandeira(c[1]), nome, elo: parseInt(c[c.length - 1].innerText) || 0,
         stream: emStream.has(nome) || !!c[1].querySelector('a[href^="http"]') });
     }

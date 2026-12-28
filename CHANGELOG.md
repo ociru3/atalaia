@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.5 (28/12/2026)
+
+- Passagem entre jogos mais curta. Demorava 48 segundos, quase tudo esperas fixas. Agora a lista de partidas recarrega enquanto se vê o resultado, e cada ecrã do jogo e do CaptureAge avança assim que é reconhecido.
+- Sem internet, a câmara já não pára à espera do aoe2recs.com durante a partida.
+- Se o site que dá os desenhos das cores e bandeiras falhar, as partidas lêem-se na mesma.
+- O programa não deixa abrir duas cópias ao mesmo tempo, que disputavam o rato.
+- A câmara passou para `camara.py`, usada pelo programa automático e pelo assistente. O assistente deixou de ter qualquer ligação ao OBS e ao browser.
+
 ## 1.4 (28/12/2026)
 
 - Novo `iniciar-current.bat`: assistente de câmara para quem transmite à mão. Segue o jogo que estiver aberto no CaptureAge, sem escolher jogos nem mexer no OBS, no browser ou na velocidade. Descobre sozinho as cores dos jogadores e pára quando a pessoa mexe no rato.

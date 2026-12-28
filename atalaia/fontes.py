@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import os
+import time
 from pathlib import Path
 
 import obsws_python as obsws
@@ -34,6 +35,7 @@ def pasta_do_perfil():
 class Recs:
     def __init__(self, paises):
         self.pw, self.paises = sync_playwright().start(), paises
+        self.adiantada = None  # quando `adiantar` recarregou a pagina
         self.js = (AQUI / "ler_jogos.js").read_text(encoding="utf-8")
         self._abrir()
 
@@ -48,21 +50,37 @@ class Recs:
         except ErroBrowser:
             pass  # jogos() volta a tentar
 
-    def jogos(self, recarregar=False):
-        """Lista de jogos, ou None se a pagina nao pode ser lida."""
-        for tentativa in range(2):
+    def jogos(self, recarregar=False, insistir=True):
+        """Lista de jogos, ou None se a pagina nao pode ser lida.
+
+        `insistir=False` so le o que la esta: recarregar pode demorar meio minuto sem internet, e a camara parava.
+        """
+        for tentativa in range(2 if insistir else 1):
             try:
-                if self.pag.is_closed():  # o Chrome foi abaixo ou alguem fechou a janela
+                if insistir and self.pag.is_closed():  # o Chrome foi abaixo ou alguem fechou a janela
                     self._reabrir()
                 if recarregar or tentativa:
-                    self.pag.goto(URL)
-                    self.pag.wait_for_timeout(5000)
+                    ha = time.monotonic() - self.adiantada if self.adiantada and not tentativa else 99
+                    self.adiantada = None
+                    if ha > 60:
+                        self.pag.goto(URL)
+                        ha = 0
+                    self.pag.wait_for_timeout(max(0, 5 - ha) * 1000)  # a pagina vai juntando os jogos
                 r = self.pag.evaluate(self.js)
                 if r["pronta"]:
                     return r["jogos"]
             except ErroBrowser:
                 pass
         return None
+
+    def adiantar(self):
+        """Comeca ja a recarregar a pagina, enquanto o publico ve o resultado; a escolha seguinte aproveita."""
+        self.adiantada = None
+        try:
+            self.pag.goto(URL, wait_until="commit", timeout=5000)
+            self.adiantada = time.monotonic()
+        except ErroBrowser:
+            pass  # jogos() recarrega como de costume
 
     def _reabrir(self):
         try:
