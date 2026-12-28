@@ -1,0 +1,82 @@
+"""Reconhece grandes momentos da partida no ecra do CaptureAge, para o cao da live reagir ao que aconteceu.
+
+Os nomes sao os que a pagina do cao conhece. Na duvida nao diz nada: a frase dele da nome ao que se passou.
+"""
+import ecras
+from castelos import Castelos
+
+CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
+PRIMEIRO_CASTELO = 780  # segundos de jogo; nas partidas gravadas o primeiro foi mandado construir aos 855
+SALTO_MAXIMO = 8     # segundos de jogo entre leituras: mais do que isso e o CaptureAge a acelerar
+MORTOS_DE_UMA_VEZ = 6
+FIM_DO_JAVALI = 480  # segundos de jogo; depois disso quem mata aldeoes e o adversario
+CONFIRMAR_ALDEAO = 10  # segundos de jogo: um aldeao que se esconde no Town Center volta antes
+
+
+class Momentos:
+    """Um por partida. `ver` devolve os momentos novos desta leitura."""
+
+    def __init__(self):
+        self.castelos = Castelos()
+        self.avisou = False                # um erro repetido so se escreve uma vez no log
+        self.relogio = None
+        self.lidas = [None, None]          # (tropas, aldeoes) nesta leitura, ou None
+        self.contas = [None, None]         # a ultima leitura boa: (relogio, tropas, aldeoes)
+        self.com_mangonel = [-99, -99]     # relogio da ultima vez que se viram mangoneis de cada jogador
+        self.baixa = [None, None]          # aldeao que falta: (relogio, quantos havia)
+        self.queda = [None, None]          # tropas que cairam de uma vez: quantas ficaram
+
+    def ver(self, ecra, mapa, px, cores, relogio, agora):
+        """`mapa`: o minimapa em tamanho real. Sem relogio, ou com ele parado, nada se conclui."""
+        self.lidas = [None, None]
+        if relogio is None or relogio == self.relogio:
+            return []
+        self.relogio = relogio
+        achados = [CASTELO] if relogio >= PRIMEIRO_CASTELO and self.castelos.ver(mapa, px, cores, agora) else []
+        for lado, tem in enumerate(ecras.mangoneis(ecra)):
+            if tem:
+                self.com_mangonel[lado] = relogio
+        antes, self.lidas = self.contas, ecras.contas(ecra)
+        self.contas = [(relogio, *lida) if lida else velha for lida, velha in zip(self.lidas, antes)]
+        for lado in (0, 1):
+            if self.lidas[lado]:
+                if self._tiro(lado, antes):
+                    achados.append(MANGONEL)
+                if self._javali(lado, antes):
+                    achados.append(JAVALI)
+        return achados
+
+    @staticmethod
+    def _perdidas(antes, agora):
+        """Tropas a menos entre duas leituras seguidas; None se estao longe demais uma da outra."""
+        if not antes or not agora or not 0 < agora[0] - antes[0] <= SALTO_MAXIMO:
+            return None
+        return antes[1] - agora[1]
+
+    def _tiro(self, lado, antes):
+        """Muitas tropas mortas entre duas leituras, com mangoneis do outro lado, e que na leitura seguinte nao voltaram."""
+        outro, tropas = 1 - lado, self.contas[lado][1]
+        esperava, self.queda[lado] = self.queda[lado], None
+        if esperava is not None and tropas <= esperava + 1:
+            return True
+        perdidas, dele = self._perdidas(antes[lado], self.contas[lado]), self._perdidas(antes[outro], self.contas[outro])
+        if (perdidas or 0) >= MORTOS_DE_UMA_VEZ and dele is not None and dele <= 2 and self.relogio - self.com_mangonel[outro] <= 60:
+            self.queda[lado] = tropas
+        return False
+
+    def _javali(self, lado, antes):
+        """No inicio do jogo, um aldeao a menos que nao volta, sem tropas do adversario alem do batedor."""
+        velho, novo, dele = antes[lado], self.contas[lado], self.contas[1 - lado]
+        if self.relogio > FIM_DO_JAVALI or not dele or dele[1] > 1:
+            self.baixa[lado] = None
+            return False
+        if self.baixa[lado]:
+            quando, havia = self.baixa[lado]
+            if novo[2] != havia - 1 or novo[0] - velho[0] > SALTO_MAXIMO:
+                self.baixa[lado] = None  # voltou, ou nasceu outro e ja nao se sabe
+            elif self.relogio - quando >= CONFIRMAR_ALDEAO:
+                self.baixa[lado] = None
+                return True
+        elif velho and 0 < novo[0] - velho[0] <= SALTO_MAXIMO and velho[2] - novo[2] == 1:
+            self.baixa[lado] = novo[0], velho[2]
+        return False

@@ -172,7 +172,7 @@ class Mundo:
 
     # site
     def adiantar(self): self.adiantados += 1
-    def cao(self, estado, segundos): self.reaccoes.append(estado)
+    def cao(self, dados): self.reaccoes.append(dados.get("evento") or dados["estado"])
     def jogos(self, recarregar=False, insistir=True): return copy.deepcopy(self.plano(self.t))
     def endereco(self, j): return None if j.get("sem_link") else "aoe2de://1/" + j["id"]
 
@@ -287,6 +287,7 @@ assert m.abertos == ["pt1", "pt2"] and m.accoes[-3:] == FIM, m.abertos
 # atraso: sai da lista muito antes de acabar no ecra; ve-se ate ao fim
 m = Mundo(lambda t: [PT] if t < 300 else [], duracao=3000).correr()
 assert 3000 < m.t < 3600, m.t
+assert not any("grandes momentos" in l for l in m.log)
 
 # lista presa: o jogo acabou mas o site continua a mostra-lo
 m = Mundo(lambda t: [PT]).correr()

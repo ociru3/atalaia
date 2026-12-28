@@ -12,20 +12,20 @@ CFG = json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))["ca
 G, A, M = "batalha grande", "ataque", "movimento de tropas"
 
 
-def correr(plano, falha=False, passo=2):
-    """`plano`: [(ate que segundo, modo)]. Devolve [(segundo, estado)] e os avisos."""
+def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None)):
+    """`plano`: [(ate que segundo, modo)]; `momentos`: {segundo: nome}. Devolve [(segundo, estado)] e os avisos."""
     t, feitas, avisos = [0], [], []
 
-    def pedir(estado, segundos):
-        feitas.append((t[0], estado))
-        assert segundos == CFG[estado]
+    def pedir(dados):
+        feitas.append((t[0], dados.get("evento") or dados["estado"]))
+        assert "evento" in dados or dados["segundos"] == CFG[dados["estado"]]
         if falha:
             raise RuntimeError("sem OBS")
 
     cao = Cao(CFG, pedir, lambda: t[0], avisos.append)
     for fim, modo in plano:
         while t[0] < fim:
-            cao.ver(modo)
+            cao.ver(modo, [momentos[t[0]]] if t[0] in momentos else [], contas)
             t[0] += passo
     return feitas, avisos
 
@@ -38,4 +38,11 @@ f = correr([(n * 6, G if n % 2 else A) for n in range(1, 60)])[0]
 assert all(b[0] - a[0] >= 20 for a, b in zip(f, f[1:])) and len(f) > 5
 f, avisos = correr([(n * 6, G if n % 2 else A) for n in range(1, 100)], falha=True)
 assert len(f) == len(avisos) == 2 and f[1][0] - f[0][0] >= 300
+
+# com muitas tropas dos dois lados a batalha tem nome; com poucas, ou de um lado so, e uma furia sem ele
+assert correr([(10, M), (40, G)], contas=[(20, 60), (18, 70)])[0] == [(10, "batalha_grande")]
+assert correr([(10, M), (40, G)], contas=[(9, 60), (10, 70)])[0] == correr([(10, M), (40, G)], contas=[(60, 60), (3, 70)])[0] == [(10, "furia")]
+# um grande momento passa a frente do intervalo, mas nao de outro grande momento
+f = correr([(10, M), (60, G)], momentos={14: "castelo_negado", 18: "tiro_mangonel", 30: "tiro_mangonel"})[0]
+assert f == [(10, "furia"), (14, "castelo_negado"), (30, "tiro_mangonel")], f
 print("ok")

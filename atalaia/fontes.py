@@ -228,10 +228,10 @@ class OBS:
         cena = self.cfg["cena_jogo"]
         self._pedir("set_scene_item_enabled", cena, self._pedir("get_scene_item_id", cena, nome, 0).scene_item_id, visivel)
 
-    def cao(self, estado, segundos):
-        """Muda a expressao do cao. Se a fonte nao existir no OBS, a ordem nao faz nada."""
+    def cao(self, dados):
+        """Muda a expressao do cao: `dados` sao o estado e os segundos, ou o evento (ver `cao.py`). Se a fonte nao existir no OBS, a ordem nao faz nada."""
         self._pedir("call_vendor_request", "obs-browser", "emit_event",
-                    dict(event_name=EVENTO, event_data=dict(estado=estado, segundos=segundos)))
+                    dict(event_name=EVENTO, event_data=dados))
 
     def imagem(self):
         r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", 2560, 1440, 95)

@@ -4,6 +4,7 @@ registos/<data>_<jogadores>/ tem:
   jogo.json       jogadores, mapa, endereco (inclui o id do jogo), configuracao e nome da gravacao do jogo
   decisoes.jsonl  uma linha por leitura: o que se viu, o que se escolheu e porque
   <segundos>.jpg  relogio do jogo e minimapa, sempre que a camara muda de assunto ou de sitio
+  <segundos>_<momento>.jpg  o ecra inteiro quando o cao reagiu a um grande momento
 registos/live.json existe enquanto ha uma live no ar.
 registos/escolhas.jsonl tem, por cada escolha, a lista de jogos que o site mostrava.
 """
@@ -24,7 +25,7 @@ class Registo:
         self.relogio, self.inicio = relogio, relogio()
         nomes = re.sub(r"[^\w-]+", "_", " vs ".join(j["nome"] for j in jogo["jogadores"]))[:60]
         self.pasta = Path(pasta) / f"{time.strftime('%Y-%m-%d_%H%M%S', time.localtime(self.inicio))}_{nomes}"
-        self.imagens, self.ultima_imagem, self.ultimo = 0, -99, None
+        self.imagens, self.ultima_imagem, self.ultimo, self.momentos = 0, -99, None, 0
         self.maximo_imagens = cfg["registo"]["imagens_por_jogo"]
         try:
             self.pasta.mkdir(parents=True, exist_ok=True)
@@ -34,12 +35,17 @@ class Registo:
         except OSError:
             pass  # sem disco ou sem permissao: o registo nunca pode parar a live
 
-    def decisao(self, modo, ponto, clique, piscos, regioes, unidades, imagem):
-        """`clique`: True (camara movida), False (CaptureAge nao estava a frente) ou None (ja la estava)."""
+    def decisao(self, modo, ponto, clique, piscos, regioes, unidades, imagem, contas=None):
+        """`clique`: True (camara movida), False (CaptureAge nao estava a frente) ou None (ja la estava).
+
+        `contas`: (tropas, aldeoes) de cada jogador, se se leram.
+        """
         s = round(self.relogio() - self.inicio, 1)
         linha = dict(s=s, hora=time.strftime("%H:%M:%S", time.localtime(self.relogio())), modo=modo, ponto=_curto(ponto), clique=clique,
                      piscos=[_curto(p) for p in piscos], unidades=unidades,
                      regioes=[dict(batalha=b, unidades=round(u), ponto=_curto(p)) for b, u, p in regioes])
+        if contas and any(contas):
+            linha["contas"] = contas
         novo = (modo, _curto(ponto, 1))
         try:
             if novo != self.ultimo and s - self.ultima_imagem >= 3 and self.imagens < self.maximo_imagens:
@@ -48,6 +54,16 @@ class Registo:
                 self.ultimo, self.ultima_imagem, self.imagens = novo, s, self.imagens + 1
             with open(self.pasta / "decisoes.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(linha, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
+    def momento(self, nome, ecra):
+        """Guarda o ecra inteiro de um grande momento, para se conferir depois se aconteceu mesmo."""
+        if self.momentos >= 12:
+            return
+        self.momentos += 1
+        try:
+            ecra.convert("RGB").save(self.pasta / f"{int(self.relogio() - self.inicio):05}_{nome}.jpg", quality=80)
         except Exception:
             pass
 

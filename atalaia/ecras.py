@@ -1,5 +1,7 @@
 """Reconhece em que ecra esta o Age of Empires II, pelos botoes vermelhos (posicoes em fraccoes do ecra)."""
 
+from PIL import Image
+
 # ecra: (pontos que tem de ser vermelhos, pontos que nao podem ser, o que fazer para sair)
 CONFIRMAR = "confirmar saida"
 MENU_JOGO = "menu da partida"
@@ -188,6 +190,84 @@ def avanco_rapido(img):
     for x in range(int(.4150 * w), int(.4185 * w)):
         acesas += sum(img.getpixel((x, y)) > 190 for y in range(int(.982 * h), int(.9945 * h))) >= 3
     return acesas >= .0012 * w
+
+
+# Os mesmos algarismos com os tons de cinzento, em 8 x 12: os numeros pequenos do topo do CaptureAge nao aguentam preto e branco
+_TONS = {n: bytes(17 * int(c, 16) for c in h) for n, h in zip("0123456789", (
+    "27cddc724cddddd88dc52cdccdb119ddcda119dddd9118dddd9118ddcda019ddbda11adc9dc55cda4dddddc837cddb72",
+    "5249addd18ddddddbddcbdddcda44cdd57245cdd76255ddd87256ddd87266ddd87256ddd87256ddd77256ddd87366ddd",
+    "49dddb52ddddddd66a426dda55422cdb77514dd97721bdc4734cdc3243cdd73519dda2676dc93345dddddddddddddddd",
+    "6bdddc62cdddddd857325ddb67522cdb64238dc548dddb3147bcddd665313cdc77641bdc84224cdcddddddd7adddda52",
+    "8639dd92853cdd91739ddd9154ccdd9138d9cd912cd6cd91bd73cd91dd88ddb7dddddddd7778ddb76653cd917874cd92",
+    "4dddddd75dddddd76dc534547dc325778dc876339dddddb422016ddc77631bdd77641bdd85235cdccdddddc79cdddb52",
+    "538bddd919ddddd93cda52449db12567bd847753cdadddd9cdd60bddcda018ddbda118dd9dc51bdd4cddddda27cddc73",
+    "cdddddddcddddddd54432bdb77624dd877419dc37724cd81751bdc23746dda1562bdd73754ddd45737ddc3673add8378",
+    "28cddc847ddccddbadb20addadc20bdc3cdc9dc615dddc215ddbadd9bda21addcd7117ddcda119dd9ddddddc29dddc84",
+    "27cddb527dddddd7bdb33cdbcd9009dddd9019ddcdc43cdd5ddddbdd357759dd66531bdc44248dd75ddddd914dddc724"))}
+
+
+def _numero(img, x0, y0, x1, y1):
+    """O numero claro sobre escuro num rectangulo (pixeis de uma janela de 2560x1440), ou None."""
+    ex, ey = img.width / 2560, img.height / 1440
+    parte = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("L")
+    if parte.size != (x1 - x0, y1 - y0):
+        parte = parte.resize((x1 - x0, y1 - y0))
+    w, h = parte.size
+    p, texto = parte.load(), ""
+    colunas = _faixas([x for x in range(w) if max(p[x, y] for y in range(h)) > 125], 1)
+    for a, b in list(colunas):
+        if b - a > 13:  # dois algarismos encostados: separa-os na coluna mais escura do meio
+            meio = min(range(a + 7, b - 6), key=lambda x: sum(p[x, y] for y in range(h)), default=None)
+            if meio is None:
+                return None
+            n = colunas.index([a, b])
+            colunas[n:n + 1] = [[a, meio - 1], [meio, b]]
+    for a, b in colunas:
+        ys = [y for y in range(h) if max(p[x, y] for x in range(a, b + 1)) > 125]
+        if not ys or not 15 <= ys[-1] - ys[0] + 1 <= 19 or not 6 <= b - a + 1 <= 12:
+            return None
+        visto = parte.crop((a, ys[0], b + 1, ys[-1] + 1)).resize((8, 12), Image.BOX).tobytes()
+        (erro, n), (outro, _) = sorted((sum(abs(i - j) for i, j in zip(visto, certo)) / 96, n) for n, certo in _TONS.items())[:2]
+        if erro > 52 or outro - erro < 8:
+            return None
+        texto += n
+    return int(texto) if 1 <= len(texto) <= 3 else None
+
+
+# Topo do CaptureAge, jogador da esquerda e da direita: populacao, tropas (espadas) e aldeoes (ferramentas)
+_CONTAS = [((903, 96, 955, 119), (1097, 94, 1147, 119), (1097, 124, 1147, 149)),
+           ((1603, 96, 1655, 119), (1408, 94, 1460, 119), (1408, 124, 1460, 149))]
+
+
+def contas(img):
+    """[(tropas, aldeoes)] do jogador da esquerda e do da direita; None em vez do par que nao se leu bem.
+
+    A populacao e a soma dos dois: um algarismo mal lido nao bate certo e deita-se fora.
+    """
+    lidas = []
+    for caixas in _CONTAS:
+        populacao, tropas, aldeoes = (_numero(img, *c) for c in caixas)
+        certo = None not in (populacao, tropas, aldeoes) and populacao == tropas + aldeoes
+        lidas.append((tropas, aldeoes) if certo else None)
+    return lidas
+
+
+# O desenho do mangonel nos quadrados das unidades, em 9 x 9 tons de cinzento
+_MANGONEL = bytes.fromhex("440d000000001c1d0030915754480963400043485687846c53000055543e4b7866853b35473a26424c4167827a4570674f6c36684b654a73749163572508c0113d60645b1a0259a815bc64521b00002b8f")
+_SEM_NUMERO = [n for n in range(81) if not (n // 9 >= 5 and n % 9 >= 4)]  # a quantidade tapa o canto
+
+
+def mangoneis(img):
+    """[esquerda, direita]: se cada jogador tem mangoneis entre as unidades do topo do CaptureAge."""
+    ex, ey, tem = img.width / 2560, img.height / 1440, []
+    for inicio in (259, 1808):
+        achou = False
+        for y in (80, 149):
+            for x in range(inicio, inicio + 56 * 13, 56):
+                quadro = img.crop((round(x * ex), round(y * ey), round((x + 45) * ex), round((y + 45) * ey))).convert("L").resize((9, 9), Image.BOX).tobytes()
+                achou = achou or sum(abs(quadro[n] - _MANGONEL[n]) for n in _SEM_NUMERO) / len(_SEM_NUMERO) < 22
+        tem.append(achou)
+    return tem
 
 
 BOTAO_ESTATISTICAS = .5735  # "Statistics", na fila de "Save recording" que `vitoria` encontra

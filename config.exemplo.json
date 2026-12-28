@@ -33,7 +33,9 @@
     "furia": 8,
     "choque": 4,
     "segundos_de_calma": 30,
-    "segundos_entre_reaccoes": 20
+    "segundos_entre_reaccoes": 20,
+    "segundos_entre_momentos": 10,
+    "tropas_batalha_grande": 30
   },
   "assistente": {
     "segundos_depois_de_mexer": 5

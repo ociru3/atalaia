@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.7 (28/12/2026)
+
+- O cão reage ao que aconteceu no jogo, e não só ao ritmo da câmara: castelo negado, tiro de mangonel, aldeão morto pelo javali e batalha com muitas tropas. Estes momentos passam à frente das outras reacções.
+- O programa lê no topo do CaptureAge as tropas e os aldeões de cada jogador, e guarda-os no registo da partida. Um número que não bata certo com a população é ignorado.
+- Cada momento reconhecido guarda uma imagem do ecrã na pasta da partida, para se conferir depois.
+
 ## 1.6 (28/12/2026)
 
 - O cão da live, uma fonte Browser no OBS, reage ao jogo: fúria nas batalhas grandes e susto no primeiro ataque depois de um período calmo. Entre duas reacções passam pelo menos 20 segundos. Só com `iniciar.bat`; o assistente continua sem mexer no OBS.

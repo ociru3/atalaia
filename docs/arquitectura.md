@@ -8,6 +8,8 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/camara.py` | O que os dois modos partilham: ler a janela do CaptureAge, decidir e mover a câmara, esperar e pausar |
 | `atalaia/assistente.py` | Só a câmara, para quem transmite à mão (`iniciar-current.bat`) |
 | `atalaia/cao.py` | Decide quando o cão da live reage ao jogo |
+| `atalaia/momentos.py` | Reconhece castelos negados, tiros de mangonel e aldeões mortos pelo javali |
+| `atalaia/castelos.py` | Segue no minimapa os castelos em construção |
 | `atalaia/cla.py` | Partidas a decorrer dos membros do clã |
 | `atalaia/escolha.py` | Regras de escolha da partida e do jogador a seguir |
 | `atalaia/minimapa.py` | Leitura do minimapa: piscos, movimento e bases |
@@ -19,6 +21,17 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/nome_live.py` | Título da live |
 | `atalaia/registo.py` | Registo de cada partida e de cada escolha |
 | `atalaia/noite.py` | Ensaios seguidos, sem ninguém ao PC |
+
+## Como se reconhece um grande momento
+
+| Momento | O que se vê | Quando se conclui |
+| --- | --- | --- |
+| Castelo negado | O CaptureAge desenha o castelo em obra com contorno branco e o acabado com contorno preto | O contorno branco desaparece sem passar a preto, com o adversário por perto |
+| Tiro de mangonel | As tropas de cada jogador, no topo | Um jogador perde 6 ou mais entre duas leituras, o outro quase nenhuma, e tem mangonéis entre as suas unidades |
+| Aldeão morto pelo javali | Os aldeões de cada jogador, no topo | Nos primeiros 8 minutos falta um aldeão que não volta, e o adversário só tem o batedor |
+| Batalha com muitas tropas | Os piscos do minimapa e as tropas no topo | Há uma batalha grande e pelo menos 30 tropas nos dois lados |
+
+Os dois do meio são deduções: o CaptureAge não diz quem matou. Nas 40 partidas gravadas só foi possível conferir os castelos: 4 negados, todos verdadeiros, e nenhum falso.
 
 ## Como a câmara decide
 

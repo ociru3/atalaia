@@ -20,8 +20,9 @@ import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
 from cao import Cao
+from momentos import Momentos
 
-VERSAO = "1.6"
+VERSAO = "1.7"
 
 
 class LiveDesligada(Exception):
@@ -365,11 +366,29 @@ class Realizador(Observador):
         estado[2] = estado[0] + 2 * (self.agora() - estado[1]) >= self.cfg["apoio"]["ate_ao_minuto"] * 60
         self.por_apoio(not estado[2])
 
+    def ver_momentos(self, momentos, px, cores, timeline, notas):
+        """Castelo negado, tiro de mangonel, aldeao morto pelo javali. Um erro aqui nunca para a camara."""
+        if timeline:
+            return []  # a barra empurra o minimapa para cima
+        try:
+            relogio = ecras.relogio(self.ecra, self.cfg["registo"]["relogio"])
+            grandes = momentos.ver(self.ecra, self.mapa_inteiro(), px, cores, relogio, self.agora())
+        except Exception as e:
+            if not momentos.avisou:
+                momentos.avisou = True
+                log(f"Nao consegui procurar grandes momentos ({e}).")
+            return []
+        for nome in grandes:
+            log(f"Grande momento: {nome.replace('_', ' ')} aos {relogio // 60}:{relogio % 60:02}.")
+            notas.momento(nome, self.ecra)
+        return grandes
+
     def _acompanhar(self, jogo, notas):
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
         cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log) if self.cfg.get("cao") else None
+        momentos = Momentos()
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
@@ -443,9 +462,10 @@ class Realizador(Observador):
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             decisao = camara.passo(imagens, px, cores)
-            notas.decisao(*decisao, self.prova)
+            grandes = self.ver_momentos(momentos, px, cores, timeline, notas) if cao else []
+            notas.decisao(*decisao, self.prova, momentos.lidas)
             if cao:
-                cao.ver(decisao[0])
+                cao.ver(decisao[0], grandes, momentos.lidas)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 

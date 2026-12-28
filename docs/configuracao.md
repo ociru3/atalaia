@@ -17,6 +17,8 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cao.furia`, `cao.choque` | Quantos segundos dura cada expressão do cão. Apagar o bloco `cao` desliga as reacções |
 | `cao.segundos_de_calma` | Tempo sem ataques para o seguinte o assustar |
 | `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
+| `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (castelo negado, tiro de mangonel, aldeão morto pelo javali) |
+| `cao.tropas_batalha_grande` | Soma das tropas dos dois jogadores a partir da qual a batalha é das grandes |
 | `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |

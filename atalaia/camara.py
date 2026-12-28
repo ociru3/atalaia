@@ -108,6 +108,11 @@ class Observador:
         # Amostra sem misturar pixeis: cada unidade ocupa poucos, e a cor pura e que a identifica.
         return img.crop((int(m["x0"] * w), int(m["y0"] * h), int(m["x1"] * w), int(m["y1"] * h))).resize((307, 151), 0)
 
+    def mapa_inteiro(self):
+        """O minimapa da ultima imagem, sem o encolher."""
+        m, (w, h) = self.zona, self.ecra.size
+        return self.ecra.crop((int(m["x0"] * w), int(m["y0"] * h), int(m["x1"] * w), int(m["y1"] * h)))
+
     def prova(self):
         """Relogio do jogo e minimapa numa so imagem, para o registo."""
         img, m, r = self.ecra, self.zona, self.cfg["registo"]["relogio"]
