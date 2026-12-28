@@ -56,6 +56,9 @@ def desenhar(nome):
     img = Image.new("RGB", (1456, 819), (20, 20, 20))
     for fx, fy in dict(ecras._VERMELHOS).get(nome, []):
         ImageDraw.Draw(img).rectangle([fx * 1456 - 5, fy * 819 - 5, fx * 1456 + 5, fy * 819 + 5], fill=(120, 5, 10))
+    if nome == ecras.AVISO:  # "Unable to find match. Invalid match ID.", com as medidas do verdadeiro
+        ImageDraw.Draw(img).rectangle([.4275 * 1456, .607 * 819, .5725 * 1456, .652 * 819], fill=(100, 3, 8))
+        ImageDraw.Draw(img).rectangle([.489 * 1456, .62 * 819, .514 * 1456, .64 * 819], fill=(230, 180, 80))
     if nome == ecras.MENU_JOGO:
         menu_da_partida(img, MENU_NORMAL)
     return img
@@ -72,7 +75,7 @@ def menu_da_partida(img, alturas):
     return img
 
 
-ECRAS = {n: desenhar(n) for n in (ecras.CONFIRMAR, ecras.MENU_JOGO, ecras.ESTATISTICAS, ecras.FIM, ecras.LOBBY, ecras.MENU, ecras.OUTRO)}
+ECRAS = {n: desenhar(n) for n in (ecras.CONFIRMAR, ecras.MENU_JOGO, ecras.ESTATISTICAS, ecras.FIM, ecras.LOBBY, ecras.MENU, ecras.AVISO, ecras.OUTRO)}
 assert all(ecras.estado(i) == n for n, i in ECRAS.items())
 for alturas, quit_ in ((MENU_NORMAL, .443), (MENU_CONVITES, .47)):
     img = menu_da_partida(Image.new("RGB", (1456, 819), (20, 20, 20)), alturas)
@@ -133,6 +136,8 @@ class Mundo:
         self.jogo, self.desde, self.trazidos, self.ca_aberto, self.programas = 0, 0, 0, True, []
         self.ecra, self.preso = ecras.MENU, False
         self.jogo_aberto, self.ignora = True, 0  # ignora: quantas vezes o link nao faz nada
+        self.mortas, self.demora = (), 0  # partidas que ja acabaram, e quanto o jogo demora a dizer
+        self.avisa_em = None
         self.no_obs = None
         self.jan = SimpleNamespace(programa_da_frente=lambda: "outro.exe", CAPTUREAGE="c", JOGO="j", procurar=lambda n: self.ca_aberto if n == "c" else self.jogo_aberto,
                                    jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla,
@@ -143,6 +148,8 @@ class Mundo:
 
     def fotografar(self, n):
         if n == "j":
+            if self.avisa_em is not None and self.t >= self.avisa_em:
+                self.ecra, self.avisa_em = ecras.AVISO, None
             return ECRAS[self.ecra]
         self.do_ecra += 1
         return self.imagem()
@@ -166,6 +173,9 @@ class Mundo:
         if self.jogo_aberto and self.ecra != ecras.MENU:
             return  # na versao Xbox o link so funciona no menu principal
         self.jogo_aberto, self.ecra = True, ecras.OUTRO
+        if alvo[11:] in self.mortas:
+            self.avisa_em = self.t + self.demora
+            return
         if self.abre is True or alvo[11:] in (self.abre or ()):
             self.jogo, self.desde = self.jogo + 1, self.t
 
@@ -432,6 +442,25 @@ m = Mundo(lambda t: [PT] if t < 600 else [])
 m.ecra = ecras.FIM
 m.correr()
 assert m.abertos == ["pt"], m.abertos
+# a partida ja acabou: "Unable to find match", logo ou depois de procurar. Fecha o aviso e passa a outra em segundos
+for demora in (0, 12):
+    m = Mundo(lambda t: [PT, ELO] if t < 900 else [])
+    m.mortas, m.demora = ("pt",), demora
+    m.correr()
+    assert m.abertos[:3] == ["pt", "pt", "elo"] and m.abertos.count("pt") <= 4 and m.accoes[-3:] == FIM, (m.abertos, m.log)
+    assert m.desde < 120, m.desde
+# muitas partidas acabadas de seguida nao fecham a live
+acabadas = [G(f"x{i}", J(f"X{i}", "", 2900 - i, 1), J(f"Y{i}", "", 2000, 2)) for i in range(7)]
+m = Mundo(lambda t: acabadas + [G("viva", J("V", "", 1500, 1), J("W", "", 1400, 2))] if t < 1200 else [])
+m.mortas = tuple(j["id"] for j in acabadas)
+m.correr()
+assert "viva" in m.abertos and "DESCRICAO" in m.accoes, (m.abertos, m.log)
+# so ha partidas acabadas: a live fecha em vez de ficar as voltas
+m = Mundo(lambda t: acabadas[:2])
+m.mortas = ("x0", "x1")
+m.correr()
+assert m.accoes[-1] == "PARAR" and len(m.abertos) == 8, (m.abertos, m.accoes)
+
 # o CaptureAge mostra o resultado: 5 s em cada ecra das estatisticas, volta ao mapa e passa ao jogo seguinte.
 # `abre`: o botao Statistics funciona; `fecha`: quantos cliques em "Return to Map" se perdem
 for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):

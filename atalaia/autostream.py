@@ -22,7 +22,7 @@ import nome_live
 import registo
 import restream
 
-VERSAO = "1.2"
+VERSAO = "1.2.1"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -48,6 +48,7 @@ class Realizador:
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
         self.feitos = set()
+        self.sem_partida = False  # o jogo respondeu que a partida ja nao existe
         self.falhas = {}      # endereco -> vezes que nao abriu
         self.enderecos = {}   # id do jogo -> endereco
         self.no_ar = self.comecou = False
@@ -191,6 +192,38 @@ class Realizador:
             return self.jan.jogo_a_correr()
         return self.ecra_do_jogo() not in (None, ecras.MENU)
 
+    def fechar_aviso(self):
+        """Carrega no OK do aviso que se viu no jogo."""
+        self.jan.clicar(self.jan.JOGO, *ecras.sair(self.foto, ecras.AVISO))
+        self.dormir(2)
+
+    def esperar_partida(self, ca):
+        """Depois de abrir o link. True: a partida abriu; False: nao apareceu; None: o jogo mostrou um aviso."""
+        aberto = time.time()
+        limite, seguidas = self.agora() + ca["segundos_ate_refresh"], 0
+        # Duas leituras seguidas fora do menu: uma so pode ser o jogo a redesenhar-se.
+        while seguidas < 2 and (seguidas or self.agora() < limite):
+            seguidas = seguidas + 1 if self.entrou() else 0
+            if self.visto == ecras.AVISO:
+                return None
+            self.dormir(1)
+        if seguidas < 2:
+            return False
+        limite = self.agora() + 180
+        while not self.jan.procurar(self.jan.JOGO) and self.agora() < limite:
+            self.dormir(5)  # o jogo estava fechado e ainda esta a arrancar
+        # O jogo cria a gravacao quando a partida abre; sem esse sinal, espera o tempo todo.
+        limite = self.agora() + ca["segundos_depois_de_espectar"]
+        while self.agora() < limite:
+            if registo.gravacoes(self.cfg["registo"]["gravacoes"], aberto):
+                self.dormir(ca["segundos_depois_da_gravacao"])
+                break
+            # O aviso tambem pode vir so depois de o jogo procurar a partida.
+            if self.ecra_do_jogo() == ecras.AVISO:
+                return None
+            self.dormir(1)
+        return True
+
     def voltar_ao_menu(self):
         """Sai da partida anterior ate ao menu principal. Com o jogo fechado nao ha nada a fazer."""
         visto = None
@@ -224,34 +257,29 @@ class Realizador:
         ca = self.cfg["abrir_captureage"]
         # O link so funciona com o jogo no menu principal. Se a partida nao aparece em 10 s,
         # actualiza a pagina e tenta outra vez; a terceira falha, passa a outro jogo.
+        self.sem_partida = False
+        avisos = 0
         for tentativa in range(1, ca["tentativas"] + 1):
             if not self.voltar_ao_menu():
                 return False
             if tentativa > 1:
                 self.recs.jogos(recarregar=True)
             self.abrir(alvo)
-            aberto = time.time()
-            limite, seguidas = self.agora() + ca["segundos_ate_refresh"], 0
-            # Duas leituras seguidas fora do menu: uma so pode ser o jogo a redesenhar-se.
-            while seguidas < 2 and (seguidas or self.agora() < limite):
-                seguidas = seguidas + 1 if self.entrou() else 0
-                self.dormir(1)
-            if seguidas == 2:
+            entrou = self.esperar_partida(ca)
+            if entrou:
                 break
             self.guardar_foto()
-            log(f"A partida nao apareceu no Age of Empires ({tentativa}/{ca['tentativas']}).")
+            if entrou is None:
+                avisos += 1
+                log(f"O Age of Empires mostrou um aviso em vez da partida ({avisos}/2); provavelmente ja acabou.")
+                self.fechar_aviso()
+                if avisos == 2:  # o jogo respondeu que nao ha partida: insistir mais nao adianta
+                    self.sem_partida = True
+                    return False
+            else:
+                log(f"A partida nao apareceu no Age of Empires ({tentativa}/{ca['tentativas']}).")
         else:
             return False
-        limite = self.agora() + 180
-        while not self.jan.procurar(self.jan.JOGO) and self.agora() < limite:
-            self.dormir(5)  # o jogo estava fechado e ainda esta a arrancar
-        # O jogo cria a gravacao quando a partida abre; sem esse sinal, espera o tempo todo.
-        limite = self.agora() + ca["segundos_depois_de_espectar"]
-        while self.agora() < limite:
-            if registo.gravacoes(self.cfg["registo"]["gravacoes"], aberto):
-                self.dormir(ca["segundos_depois_da_gravacao"])
-                break
-            self.dormir(1)
         # Na versao Xbox nao ha botao no jogo: o CaptureAge detecta sozinho o jogo que se esta a ver.
         limite, aberto_ca = self.agora() + 240, None
         while self.agora() < limite:
@@ -653,6 +681,9 @@ class Realizador:
                 self.comecar()
                 if not self.abrir_jogo(jogo, alvo):
                     self.falhas[alvo] = self.falhas.get(alvo, 0) + 1
+                    if self.sem_partida:  # a partida e que ja nao existe; nao e avaria, nao conta para desistir
+                        log("Passo a outro jogo.")
+                        continue
                     nao_abriu += 1
                     log(f"O CaptureAge nao abriu este jogo ({nao_abriu}/{lim['nao_abriu']}).")
                     if nao_abriu >= lim["nao_abriu"]:

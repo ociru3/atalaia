@@ -6,6 +6,7 @@ MENU_JOGO = "menu da partida"
 ESTATISTICAS = "estatisticas"
 FIM = "fim da partida"
 LOBBY = "sala de espera"
+AVISO = "aviso de erro"
 MENU = "menu principal"
 OUTRO = "outro"
 
@@ -45,6 +46,33 @@ def _botoes_do_menu(img):
     return alturas
 
 
+def _botao_do_aviso(img):
+    """Centro do OK de um aviso do jogo ("Unable to find match. Invalid match ID."), ou None.
+
+    Um aviso e um unico botao vermelho largo, com preto a toda a volta. Procura-o em vez de contar com
+    um sitio certo, porque a altura do quadro depende do texto.
+    """
+    def preto(fx, fy):
+        return max(img.getpixel((int(fx * img.width), int(fy * img.height)))) < 45
+
+    linhas, outras = [], 0
+    for i in range(80, 161):  # de 0.4 a 0.8 da altura
+        y = i / 200
+        vermelhos = [x / 100 for x in range(20, 81) if _vermelho(img, x / 100, y)]
+        # As letras douradas do OK cortam o vermelho a meio
+        if vermelhos and .11 <= vermelhos[-1] - vermelhos[0] <= .18 and len(vermelhos) >= 9:
+            linhas.append((y, vermelhos[0], vermelhos[-1]))
+        elif vermelhos:
+            outras += 1  # a beira do botao da uma ou duas; mais do que isso nao e um aviso
+    if not linhas or outras > 4 or not .02 <= linhas[-1][0] - linhas[0][0] <= .06:
+        return None
+    x0, x1 = min(l[1] for l in linhas), max(l[2] for l in linhas)
+    y0, y1 = linhas[0][0], linhas[-1][0]
+    volta = [(x0 + (x1 - x0) * n / 4, y) for n in range(5) for y in (y0 - .02, y1 + .02)]
+    volta += [(x, (y0 + y1) / 2) for x in (x0 - .03, x1 + .03)]
+    return ((x0 + x1) / 2, (y0 + y1) / 2) if all(preto(*p) for p in volta) else None
+
+
 def sair(img, ecra):
     """Onde clicar para sair deste ecra, ou None para abrir o menu da partida (F10).
 
@@ -53,6 +81,8 @@ def sair(img, ecra):
     """
     if ecra == MENU_JOGO:
         return .5, _botoes_do_menu(img.convert("RGB"))[-5]
+    if ecra == AVISO:
+        return _botao_do_aviso(img.convert("RGB"))
     return SAIR[ecra]
 
 
@@ -161,4 +191,6 @@ def estado(img):
     for nome, pontos in _VERMELHOS:
         if all(_vermelho(img, *p) for p in pontos):
             return nome
-    return MENU_JOGO if len(_botoes_do_menu(img)) >= 5 else OUTRO
+    if len(_botoes_do_menu(img)) >= 5:
+        return MENU_JOGO
+    return AVISO if _botao_do_aviso(img) else OUTRO
