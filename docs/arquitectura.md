@@ -8,6 +8,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/camara.py` | O que os dois modos partilham: ler a janela do CaptureAge, decidir e mover a câmara, esperar e pausar |
 | `atalaia/assistente.py` | Só a câmara, para quem transmite à mão (`iniciar-current.bat`) |
 | `atalaia/cao.py` | Decide quando o cão da live reage ao jogo |
+| `atalaia/falas.py` | Lê as frases do cão, sorteia as piadas de cada jogo e conta o que sai (`registos/frases.csv`) |
 | `atalaia/chat.py` | O que os jogadores escrevem, lido da gravação enquanto ela cresce |
 | `atalaia/chat_live.py` | Os 106 do chat do YouTube, pela ligação do Restream |
 | `atalaia/momentos.py` | Reconhece os grandes momentos da partida (ver a tabela em baixo) |

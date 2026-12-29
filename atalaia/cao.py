@@ -2,6 +2,8 @@
 
 Sem ordens, a pagina comenta sozinha. Aqui so se decide quando reage; um erro nunca chega a camara.
 """
+import random
+
 EVENTO = "moe-cao"
 BATALHA, NA_IMPERIAL, NA_FEUDAL, GUERRA = "batalha_grande", "batalha_imperial", "batalha_feudal", "guerra"
 FIM = "fim_jogo"  # a pagina larga o que estiver a dizer ou a cantar
@@ -16,13 +18,14 @@ FOLGA_CHAT = 10  # os dois jogadores a escreverem o mesmo contam uma vez; a canc
 FALA = 4  # segundos: a voz dele numa batalha dura 3, e entretanto a pagina nao ouve mais nada
 NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_entre_106=600, segundos_de_aviso=15, segundos_entre_repousos=30,
              tropas_batalha_grande=30, piscos_batalha=4, piscos_guerra=8,
+             pensamentos_por_jogo=10, pensamentos_de_evento=4, segundos_entre_pensamentos=[150, 210],
              tropas_batalha_feudal=8, tropas_feudal_de_cada_lado=3)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
     """Um por partida. `pedir(dados)` manda a ordem ao OBS: um estado com segundos, ou um evento que a pagina conhece."""
 
-    def __init__(self, cfg, pedir, agora, avisar, pedidas=None):
+    def __init__(self, cfg, pedir, agora, avisar, pedidas=None, falas=None):
         self.cfg, self.pedir, self.agora, self.avisar = {**NOVAS, **cfg}, pedir, agora, avisar
         self.livre_em = 0                # antes disto nao volta a reagir a camara
         self.momento_em = 0              # nem a um grande momento, que passa a frente
@@ -34,6 +37,9 @@ class Cao:
         self.ditos = {}                  # {evento: (quantas vezes, quando foi a ultima)}
         self.cantou = False              # a cancao e uma por partida
         self.ja_reagiu = False           # uma furia por batalha
+        self.falas = falas               # as frases e as contas delas (`Falas`); sem elas e a pagina que escolhe o que diz
+        self.idade = 0
+        self.pensa_em = agora() + 40     # quando vem a proxima piada solta; ao entrar na cena corre o rodape
 
     def ver(self, modo, momentos=(), contas=(None, None), idade=0, piscos=0, tarde=(), ataques=0, baixas=0, chat=(), lutam=(0, 0)):
         """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos`, `contas`, `idade` e `tarde`: ver `Momentos`.
@@ -44,7 +50,9 @@ class Cao:
         `lutam`: na zona que a camara segue, as tropas do jogador que tem menos e as dos dois juntos.
         """
         grande, agora = modo == "batalha grande", self.agora()
-        self._descansar(dict(repouso="castle" if idade >= 3 else "normal", idade=max(1, idade)), agora)
+        self.idade = idade
+        repouso = dict(repouso="castle" if idade >= 3 else "normal", idade=max(1, idade))
+        self._descansar(repouso | dict(comenta=False) if self.falas else repouso, agora)  # as piadas passam a vir daqui
         if not grande:
             self.ja_reagiu = False
         respondeu = self._responder(chat, agora)
@@ -52,6 +60,8 @@ class Cao:
             nome = GRITO.get(nome, nome)
             if nome == "mangonel_luta" and piscos < self.cfg["piscos_batalha"]:
                 continue  # os mangoneis podem estar em casa
+            if self.falas and not self.falas.entra(nome):
+                continue  # nao foi sorteado para este jogo, ou ja saiu
             if nome == "exercito_perdido" and self._pode("grito", agora):
                 continue  # enquanto houver gritos, e com eles que se diz
             if nome not in [m[0] for m in self.fila] and self._pode(nome, agora):
@@ -79,7 +89,7 @@ class Cao:
             self._dito(GUERRA, agora)
             self.momento_em = self.calado_em = agora + FALA
             return self._reagir(dict(evento=GUERRA))
-        if (grande and piscos and idade == 2 and self._pode(NA_FEUDAL, agora) and lutam[0] >= self.cfg["tropas_feudal_de_cada_lado"]
+        if (grande and piscos and idade == 2 and self._pode(NA_FEUDAL, agora) and (not self.falas or self.falas.entra(NA_FEUDAL)) and lutam[0] >= self.cfg["tropas_feudal_de_cada_lado"]
                 and lutam[1] >= self.cfg["tropas_batalha_feudal"]):
             self.ja_reagiu = True
             self._dito(NA_FEUDAL, agora)
@@ -90,7 +100,16 @@ class Cao:
             tropas = [c[0] for c in contas if c]
             muitas = len(tropas) == 2 and min(tropas) >= 8 and sum(tropas) >= self.cfg["tropas_batalha_grande"]
             self.momento_em = self.calado_em = agora + FALA
-            self._reagir(dict(evento=NA_IMPERIAL if idade >= 4 else BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
+            return self._reagir(dict(evento=NA_IMPERIAL if idade >= 4 else BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
+        if self.falas and not grande and agora >= self.pensa_em:
+            self._pensar(agora)
+
+    def _pensar(self, agora):
+        """Uma das piadas soltas deste jogo. Nao gasta a vez das reaccoes: a pagina troca-a por elas."""
+        frase = self.falas.solta(self.idade)
+        self.pensa_em = agora + random.uniform(*self.cfg["segundos_entre_pensamentos"])
+        if frase and self._mandar(dict(estado="comenta", pt=frase["pt"], en=frase["en"])):
+            self.falas.saiu(frase)
 
     def fim(self):
         """O jogo acabou: diz GG, sem esperar pela vez."""
@@ -132,6 +151,15 @@ class Cao:
 
     def _reagir(self, dados):
         self.livre_em = self.agora() + self.cfg["segundos_entre_reaccoes"]
+        frase = self.falas and self.falas.frase(dados.get("evento") or dados["estado"], self.idade, dados.get("baixas", 0))
+        if frase and (frase["pt"] or frase["en"]):
+            dados = dados | {k: frase[k] for k in ("pt", "en", "voz") if frase[k]}
+        feito = self._mandar(dados)
+        if feito and frase:
+            self.falas.saiu(frase)
+        return feito
+
+    def _mandar(self, dados):
         try:
             self.pedir(dados)
             return True

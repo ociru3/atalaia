@@ -26,6 +26,8 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cao.quase` | Comida e ouro que o primeiro jogador tem de passar para o aviso de Castle e o de Imperial |
 | `cao.tropas_batalha_grande` | Soma das tropas dos dois jogadores a partir da qual a batalha é das grandes |
 | `cao.tropas_batalha_feudal`, `tropas_feudal_de_cada_lado` | Tropas à volta dos piscos, ao todo e de cada jogador, para o cão comentar uma batalha na Feudal Age (estimativa) |
+| `cao.pensamentos_por_jogo`, `pensamentos_de_evento` | Quantas piadas entram em cada jogo, e quantas dessas dependem de um acontecimento |
+| `cao.segundos_entre_pensamentos` | Mínimo e máximo entre duas piadas soltas |
 | `cao.muito` | Ouro, comida e madeira a partir dos quais o cão acha que um jogador tem recursos a mais |
 | `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |

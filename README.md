@@ -42,6 +42,7 @@ O `config.json` é criado a partir de `config.exemplo.json` na primeira utiliza�
 | `iniciar-current.bat` | Assistente para quem transmite à mão: só move a câmara no jogo que já está aberto |
 | `ensaio.bat` | Tudo menos a transmissão; pára ao fim de 2 partidas |
 | `listar.bat` | Mostra as partidas e qual seria escolhida |
+| `estatisticas.bat` | Abre a tabela com quantas vezes saiu cada frase do cão |
 | `calibrar_painel.bat` | Grava onde ficam os campos do Restream no OBS |
 | `noite.bat` | Corre ensaios seguidos, sem ninguém ao PC |
 

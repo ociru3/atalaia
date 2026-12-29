@@ -289,6 +289,12 @@ CENA, INICIO = "Main Scene NO CAM", "Starting soon"
 m = Mundo(lambda t: [ELO, PT] if t < 600 else [ELO] if t < 1500 else []).correr()
 assert m.abertos == ["pt", "elo"], m.abertos
 assert m.reaccoes.count("fim_jogo") == 2 and m.reaccoes[-1] == "fim_jogo", m.reaccoes  # GG, um por partida
+# as frases do cao, lidas do ficheiro ao lado da pagina que o OBS mostra, e contadas
+(registo.PASTA / "falas.js").write_text('const PENSAMENTOS = {\n  ao_acaso: [\n    ["Um", "One"],\n  ],\n};\nconst REACOES = {\n  fim_jogo: { falas: [\n    ["GG", "GG"],\n  ]},\n};\n', encoding="utf-8")
+c = Mundo(lambda t: [PT] if t < 300 else [], duracao=900)
+c.pagina_do_cao = lambda: str(registo.PASTA / "index.html")
+c.correr()
+assert "comenta" in c.reaccoes and (registo.PASTA / "frases.csv").exists() and any("1 pensamentos (de 1 sorteados)" in l for l in c.log), (c.reaccoes, c.log)
 assert set(m.repousos) == {"normal"}  # a cara do cao; estes ecras falsos nao tem brasao
 assert m.accoes == [INICIO, "INICIAR", CENA, CENA] + FIM, m.accoes
 linhas = m.texto.splitlines()

@@ -241,6 +241,11 @@ class OBS:
         self._pedir("call_vendor_request", "obs-browser", "emit_event",
                     dict(event_name=EVENTO, event_data=dados))
 
+    def pagina_do_cao(self):
+        """O ficheiro que a fonte do cao mostra."""
+        dados = self._pedir("get_input_settings", "MOE Cao").input_settings
+        return dados["local_file"] if dados.get("is_local_file") else dados["url"]
+
     def paginas(self):
         """Os enderecos das fontes Browser do OBS. Podem ter codigos de acesso: nao os escrever em lado nenhum."""
         nomes = [f["inputName"] for f in self._pedir("get_input_list").inputs if f["inputKind"] == "browser_source"]

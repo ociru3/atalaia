@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.22 (29/12/2026)
+
+- As frases do cão dividem-se em pensamentos (piadas) e reacções. Em cada jogo entram só 10 pensamentos, os que não entram há mais tempo, e cada um sai no máximo uma vez. As reacções saem sempre que a coisa acontece.
+- O programa conta quantas vezes sai cada frase. `estatisticas.bat` abre a tabela, com os dois tipos separados e o total de cada um; o registo de cada jogo guarda as sorteadas e as que saíram.
+- As frases lêem-se do `falas.js` da página do cão a cada jogo. Se não se conseguir lê-lo, a página escolhe sozinha, como até aqui.
+
 ## 1.21 (29/12/2026)
 
 - Oito pensamentos novos do cão: recursos a mais (1000 de ouro, 1500 de comida ou 1000 de madeira, uma vez por jogador), batalha na Feudal Age com cerca de 8 tropas, exército perdido depois dos dois gritos, menos de 10 tropas aos 20 minutos, ninguém na Feudal aos 13 e jogo com 60 minutos (uma vez por partida).

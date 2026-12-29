@@ -16,12 +16,13 @@ import traceback
 
 import ecras
 import escolha
+import falas
 import minimapa
 import nome_live
 import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, TERMINAR, VERSAO, Camara, Observador, Terminar, ler_config, log
-from cao import CANCAO, Cao
+from cao import CANCAO, NOVAS, Cao
 from chat import Chat
 from chat_live import ChatDaLive, codigo
 from momentos import MANGONEL, PAUSA, Momentos
@@ -469,11 +470,23 @@ class Realizador(Observador):
             return log("O OBS nao tem a caixa de chat do Restream: o 106 do YouTube fica desligado.")
         self.chat_live = ChatDaLive(ligacao, log).comecar()
 
+    def frases_do_cao(self, notas):
+        """Le as frases a cada jogo, para valer o que entretanto se mudou no ficheiro. Sem elas, a pagina escolhe sozinha e nada se conta."""
+        try:
+            frases = falas.ler(falas.ao_lado(self.obs.pagina_do_cao()).read_text(encoding="utf-8-sig"))
+            if not any(f["tipo"] == falas.PENSAMENTOS for f in frases):
+                raise ValueError("o falas.js nao tem PENSAMENTOS")
+            cfg = {**NOVAS, **self.cfg["cao"]}
+            return falas.Falas(frases, cfg["pensamentos_por_jogo"], cfg["pensamentos_de_evento"], registo.PASTA, notas.pasta)
+        except Exception as e:
+            log(f"Nao li as frases do cao ({type(e).__name__}: {e}); neste jogo escolhe ele e nao se contam.")
+
     def _acompanhar(self, jogo, notas):
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
-        cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log, self.pedidas) if self.cfg.get("cao") else None
+        frases = self.frases_do_cao(notas) if self.cfg.get("cao") else None
+        cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log, self.pedidas, frases) if self.cfg.get("cao") else None
         momentos = Momentos(self.cfg["cao"].get("quase"), self.cfg["cao"].get("muito")) if cao else Momentos()
         chat = Chat(self.cfg["registo"]["gravacoes"], self.aberto, log) if cao else None
         fim = self.cfg["fim_do_jogo"]
@@ -522,6 +535,8 @@ class Realizador(Observador):
                 self.por_apoio(True)
                 if cao:
                     cao.fim()
+                if frases:
+                    log(frases.resumo())
                 notas.decisao("fim do jogo", None, None, [], [], {}, self.prova)
                 log("Jogo terminado: o CaptureAge mostrou o resultado.")
                 self.recs.adiantar()
@@ -554,6 +569,8 @@ class Realizador(Observador):
                 self.guardar_foto()
                 if cao:
                     cao.fim()
+                if frases:
+                    log(frases.resumo())
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             decisao = camara.passo(imagens, px, cores, ecras.tropas(self.ecra, cores))

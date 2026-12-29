@@ -41,6 +41,12 @@
     "segundos_de_aviso": 15,
     "segundos_entre_repousos": 30,
     "tropas_batalha_grande": 30,
+    "pensamentos_por_jogo": 10,
+    "pensamentos_de_evento": 4,
+    "segundos_entre_pensamentos": [
+      150,
+      210
+    ],
     "tropas_batalha_feudal": 8,
     "tropas_feudal_de_cada_lado": 3,
     "muito": {
