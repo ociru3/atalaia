@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.17 (29/12/2026)
+
+- O rodapé corre desde o início sempre que o cartão de apoio volta ao ecrã. Se a fonte não existir no OBS, a live segue sem ele.
+
 ## 1.16 (29/12/2026)
 
 O cão responde ao que se escreve.

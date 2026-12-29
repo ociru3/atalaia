@@ -228,6 +228,12 @@ class OBS:
         cena = self.cfg["cena_jogo"]
         self._pedir("set_scene_item_enabled", cena, self._pedir("get_scene_item_id", cena, nome, 0).scene_item_id, visivel)
 
+    def correr_rodape(self, nome):
+        """Passa o video do rodape desde o inicio, na cena do jogo."""
+        cena = self.cfg["cena_jogo"]
+        self._pedir("set_scene_item_enabled", cena, self._pedir("get_scene_item_id", cena, nome, 0).scene_item_id, True)
+        self._pedir("trigger_media_input_action", nome, "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")
+
     def cao(self, dados):
         """Muda a expressao do cao: `dados` sao o estado e os segundos, ou o evento (ver `cao.py`). Se a fonte nao existir no OBS, a ordem nao faz nada."""
         self._pedir("call_vendor_request", "obs-browser", "emit_event",

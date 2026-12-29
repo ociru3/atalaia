@@ -32,6 +32,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `apoio.ficheiro` | Vídeo do cartão de apoio. Vazio, ou sem o ficheiro, não há cartão |
 | `apoio.fonte` | Nome da fonte no OBS, na cena do jogo. O programa cria-a se faltar, com o vídeo a 1:1 numa tela de 2560x1440. Se já existir, a posição, o tamanho e o vídeo que tiver no OBS mandam |
 | `apoio.ate_ao_minuto` | Minuto do relógio do jogo em que o cartão sai. Volta quando o jogo termina |
+| `apoio.rodape` | Fonte de vídeo do OBS, na cena do jogo, que corre desde o início sempre que o cartão aparece. Vazio, não corre nada |
 | `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
 | `ataques.imagens`, `segundos_entre_imagens` | Quantas imagens compara para ver os piscos, e com que intervalo |
 | `ataques.troca` | Segundos até saltar para outro ataque |

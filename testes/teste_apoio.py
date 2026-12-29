@@ -38,4 +38,10 @@ assert preparar(False, largura=1920)["set_scene_item_transform"][2]["scaleX"] ==
 p = preparar(True, str(outro))
 assert "set_scene_item_transform" not in p and "local_file" not in p["set_input_settings"][1]
 assert "local_file" in preparar(True, "D:/apagado.webm")["set_input_settings"][1] and "local_file" in preparar(True)["set_input_settings"][1]
+pedidos = []
+obs = fontes.OBS.__new__(fontes.OBS)
+obs.cfg = dict(cena_jogo="Jogo")
+obs._pedir = lambda *args: (pedidos.append(args), N(scene_item_id=9))[1]
+obs.correr_rodape("MOE Rodape")
+assert pedidos[1:] == [("set_scene_item_enabled", "Jogo", 9, True), ("trigger_media_input_action", "MOE Rodape", "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")]
 print("ok")

@@ -41,6 +41,7 @@ class Realizador(Observador):
         self.favoritos, self.favoritos_mudos = favoritos, False
         self.apoio = apoio    # nome da fonte do cartao de apoio no OBS; None: nao ha cartao
         self.apoio_visivel = False
+        self.rodape = cfg["apoio"].get("rodape")  # nome da fonte do rodape no OBS: corre sempre que o cartao aparece
         self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
@@ -393,6 +394,14 @@ class Realizador(Observador):
             log(f"Nao consegui {'mostrar' if visivel else 'esconder'} o cartao de apoio ({e}).")
             if visivel:
                 self.apoio = None
+            return
+        if visivel and self.rodape:
+            try:
+                self.obs.correr_rodape(self.rodape)
+                log("Rodape a correr.")
+            except Exception as e:
+                log(f"Nao consegui correr o rodape ({e}); sigo sem ele.")
+                self.rodape = None
 
     def apoio_na_dark_age(self, estado):
         """O cartao aparece no inicio do jogo, enquanto o relogio nao chega ao fim da Dark Age.

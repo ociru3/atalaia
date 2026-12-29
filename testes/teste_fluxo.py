@@ -162,6 +162,7 @@ class Mundo:
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
         self.adiantados, self.reaccoes, self.repousos = 0, [], []
+        self.rodapes = []
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -240,6 +241,10 @@ class Mundo:
     def mostrar_apoio(self, nome, visivel):
         assert nome == "Apoio QR"
         self.cartao.append((visivel, self.t))
+
+    def correr_rodape(self, nome):
+        assert nome == "MOE Rodape"
+        self.rodapes.append(self.t)
 
     def a_religar(self): return False
     def atraso(self): return 20
@@ -395,6 +400,7 @@ for minuto, acaba, vezes in ((3.5, 900, 3), (12, 900, 1), (None, 900, 1), (3.5, 
     m.correr(apoio="Apoio QR")
     ecras.relogio = ler
     assert [v for v, _ in m.cartao] == [True, False, True][:vezes] and m.accoes[-3:] == FIM, (m.cartao, m.log)
+    assert m.rodapes == [t for v, t in m.cartao if v], (m.rodapes, m.cartao)  # corre cada vez que o cartao aparece, e so ai
     if vezes == 3:
         assert abs(m.cartao[1][1] - m.desde - 135) < 15, (m.cartao, m.desde)
 # entre dois jogos fica no ecra; se o seguinte ja vai a meio, ou nao se le o relogio dele, sai
@@ -413,7 +419,14 @@ m.mostrar_apoio = recusa
 ecras.relogio = lambda img, area: int(210 + 2 * (m.t - m.desde))
 m.correr(apoio="Apoio QR")
 ecras.relogio = ler
-assert m.abertos == ["pt", "elo"] and sum("cartao" in l for l in m.log) == 1, m.log
+assert m.abertos == ["pt", "elo"] and sum("cartao" in l for l in m.log) == 1 and not m.rodapes, m.log
+# sem o rodape no OBS, o cartao aparece e sai na mesma
+m = Mundo(lambda t: [PT, ELO] if t < 1800 else [])
+m.correr_rodape = recusa
+ecras.relogio = lambda img, area: int(210 + 2 * (m.t - m.desde))
+m.correr(apoio="Apoio QR")
+ecras.relogio = ler
+assert m.abertos == ["pt", "elo"] and len(m.cartao) > 2 and sum("rodape" in l for l in m.log) == 1, (m.cartao, m.log)
 
 
 def com_relogio(texto):
