@@ -173,7 +173,7 @@ class Realizador(Observador):
     def guardar_foto(self):
         """Guarda o ultimo ecra do jogo quando algo falha, para se perceber porque. Ficam os 50 mais novos."""
         if self.foto:
-            registo.guardar_falha(self.foto.resize((1280, 720)))
+            registo.guardar_falha(self.foto)
 
     def entrou(self):
         """O jogo saiu do menu principal (ou ainda esta a arrancar)."""

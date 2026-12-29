@@ -105,17 +105,27 @@ def _fundo_do_quadro(cor):
 def vitoria(img):
     """O CaptureAge mostra o quadro "Game over": o botao dourado "Save recording" dentro de um quadro liso.
 
-    O dourado e escuro a volta nao chegam: a areia e as sombras do mapa tambem os tem. So o quadro
-    tem uma faixa lisa a toda a largura logo por cima dos botoes, e o mesmo fundo a esquerda deles.
+    Procura a beira de cima do botao, uma risca dourada lisa com a largura certa, onde quer que o quadro a ponha: a altura
+    varia com o que la aparece, e a 1920x1080 o botao pode cair uns pixeis ao lado. O dourado e o escuro nao chegam: a
+    areia e as sombras do mapa tambem os tem. Por isso exige o fundo do quadro a esquerda e por cima do botao.
     Devolve a altura da fila de botoes, ou None.
     """
-    img_ponto = lambda fx, fy: img.getpixel((min(int(fx * img.width), img.width - 1), min(int(fy * img.height), img.height - 1)))[:3]
-    for i in range(48):  # a altura do quadro varia com o que la aparece
-        y = 0.5 + i * 0.005
-        if (all(_dourado(img_ponto(x, y)) for x in (.4045, .4065, .4705, .4725))
-                and all(_fundo_do_quadro(img_ponto(x, y)) for x in (.350, .360, .370, .380, .390))
-                and any(all(_fundo_do_quadro(img_ponto(.350 + .01 * n, y - acima)) for n in range(30)) for acima in (.015, .02, .025, .03))):
-            return y + .012  # o primeiro acerto e a beira de cima do botao
+    w, h = img.size
+    ponto = lambda x, y: img.getpixel((min(max(int(x), 0), w - 1), min(max(int(y), 0), h - 1)))[:3]
+    fundo = lambda y: sum(_fundo_do_quadro(ponto((.350 + .01 * n) * w, y)) for n in range(30)) >= 27
+    for y in range(int(.45 * h), int(.9 * h), max(1, h // 540)):
+        if not _dourado(ponto(.41 * w, y)) or sum(_fundo_do_quadro(ponto(x * w, y)) for x in (.350, .360, .370, .380, .390)) < 4:
+            continue
+        lados = []
+        for passo in (-1, 1):
+            x = falhas = 0
+            while falhas < 3 and x < .1 * w:
+                x += 1
+                falhas = 0 if _dourado(ponto(.41 * w + passo * x, y)) else falhas + 1
+            lados.append(x - falhas)
+        if (.066 * w < sum(lados) < .080 * w and all(_dourado(ponto(.41 * w, y + d)) for d in (1, 2))
+                and any(fundo(y - acima * h) for acima in (.008, .012, .016, .02, .025, .03))):
+            return y / h + .016  # o meio do botao
     return None
 
 

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "atalaia"))
@@ -94,6 +94,12 @@ def resultado(img, fundo=(26, 26, 26)):
 
 AREIA = (215, 175, 115)
 assert ecras.vitoria(resultado(Image.new("RGB", (2560, 1440), AREIA)))
+for medida in ((2560, 1440), (1920, 1080)):  # a altura do quadro varia, e a 1920x1080 o botao pode cair uns pixeis ao lado
+    quadro = resultado(Image.new("RGB", medida, AREIA))
+    for dx in (-6, 0, 6):
+        for dy in range(-60, 100, 7):
+            y = ecras.vitoria(ImageChops.offset(quadro, dx, dy))
+            assert y and abs(y - (.6245 + dy / medida[1])) < .012, (medida, dx, dy, y)
 # areia com sombras escuras nos sitios do quadro: foi dado como fim em 5 dos 20 jogos de 27/12
 img = Image.new("RGB", (2560, 1440), AREIA)
 for x in (.355, .39):

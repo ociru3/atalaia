@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.22.1 (29/12/2026)
+
+- O quadro do resultado reconhece-se pelo botão "Save recording" inteiro, em qualquer altura do ecrã. A 1920x1080 podia não ser visto: o jogo só acabava um minuto depois, por nada mexer no minimapa, e as estatísticas não apareciam.
+
 ## 1.22 (29/12/2026)
 
 - As frases do cão dividem-se em pensamentos (piadas) e reacções. Em cada jogo entram só 10 pensamentos, os que não entram há mais tempo, e cada um sai no máximo uma vez. As reacções saem sempre que a coisa acontece.
