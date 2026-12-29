@@ -103,30 +103,46 @@ def _fundo_do_quadro(cor):
 
 
 def vitoria(img):
-    """O CaptureAge mostra o quadro "Game over": o botao dourado "Save recording" dentro de um quadro liso.
+    """O CaptureAge mostra o quadro "Game over", que tem em baixo tres botoes. Devolve a altura deles, ou None.
 
-    Procura a beira de cima do botao, uma risca dourada lisa com a largura certa, onde quer que o quadro a ponha: a altura
-    varia com o que la aparece, e a 1920x1080 o botao pode cair uns pixeis ao lado. O dourado e o escuro nao chegam: a
-    areia e as sombras do mapa tambem os tem. Por isso exige o fundo do quadro a esquerda e por cima do botao.
-    Devolve a altura da fila de botoes, ou None.
+    O primeiro e "Save recording", dourado, ou "Saved to Vault", cinzento as riscas, quando o CaptureAge ja guardou a
+    gravacao sozinho. Os outros sao sempre "Watch More" e "Statistics", num cinzento pouco mais claro do que o quadro.
+    A altura varia com o que o quadro mostra. As cores nao chegam: a areia e as sombras do mapa tambem as tem. Por isso
+    exige o fundo liso do quadro a esquerda, entre os botoes, a direita e por cima.
     """
     w, h = img.size
     ponto = lambda x, y: img.getpixel((min(max(int(x), 0), w - 1), min(max(int(y), 0), h - 1)))[:3]
-    fundo = lambda y: sum(_fundo_do_quadro(ponto((.350 + .01 * n) * w, y)) for n in range(30)) >= 27
+    fundo = lambda x, y: _fundo_do_quadro(ponto(x * w, y)) and max(ponto(x * w, y)) <= 32
+    faixa = lambda y: sum(fundo(.350 + .01 * n, y) for n in range(30)) >= 27
     for y in range(int(.45 * h), int(.9 * h), max(1, h // 540)):
-        if not _dourado(ponto(.41 * w, y)) or sum(_fundo_do_quadro(ponto(x * w, y)) for x in (.350, .360, .370, .380, .390)) < 4:
-            continue
-        lados = []
-        for passo in (-1, 1):
-            x = falhas = 0
-            while falhas < 3 and x < .1 * w:
-                x += 1
-                falhas = 0 if _dourado(ponto(.41 * w + passo * x, y)) else falhas + 1
-            lados.append(x - falhas)
-        if (.066 * w < sum(lados) < .080 * w and all(_dourado(ponto(.41 * w, y + d)) for d in (1, 2))
-                and any(fundo(y - acima * h) for acima in (.008, .012, .016, .02, .025, .03))):
-            return y / h + .016  # o meio do botao
+        if (sum(fundo(x, y) for x in (.350, .360, .370, .380, .390)) >= 4 and (_dourado_inteiro(ponto, w, y) or _cinzentos(ponto, fundo, w, y))
+                and any(faixa(y - acima * h) for acima in (.008, .012, .016, .02, .025, .03))):
+            return y / h + .016  # o meio dos botoes: y e a beira de cima
     return None
+
+
+def _dourado_inteiro(ponto, w, y):
+    """A beira de cima do "Save recording": uma risca dourada com a largura certa."""
+    if not _dourado(ponto(.41 * w, y)):
+        return False
+    largura = 0
+    for passo in (-1, 1):
+        x = falhas = 0
+        while falhas < 3 and x < .1 * w:
+            x += 1
+            falhas = 0 if _dourado(ponto(.41 * w + passo * x, y)) else falhas + 1
+        largura += x - falhas
+    return .066 * w < largura < .080 * w and all(_dourado(ponto(.41 * w, y + d)) for d in (1, 2))
+
+
+def _cinzentos(ponto, fundo, w, y):
+    """As beiras de cima do "Watch More" e do "Statistics", com o quadro entre elas e a direita."""
+    for a, b in ((.487, .537), (.555, .592)):
+        cores = [ponto((a + (b - a) * n / 9) * w, y) for n in range(10)]
+        tons = [v for c in cores for v in c]
+        if min(tons) < 33 or max(tons) > 90 or max(tons) - min(tons) > 9:  # com o rato em cima o botao fica mais claro
+            return False
+    return any(fundo(.541 + .001 * n, y) for n in range(11)) and all(fundo(x, y) for x in (.606, .612, .618))
 
 
 VELOCIDADE_2X = (.4515, .986)  # primeira seta a direita do botao de tocar, no CaptureAge

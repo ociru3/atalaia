@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.22.2 (29/12/2026)
+
+- O quadro do resultado também se reconhece quando o CaptureAge guarda a gravação sozinho e o botão dourado "Save recording" passa a "Saved to Vault", cinzento. Era por isso que o fim do jogo demorava um minuto e as estatísticas não apareciam.
+
 ## 1.22.1 (29/12/2026)
 
 - O quadro do resultado reconhece-se pelo botão "Save recording" inteiro, em qualquer altura do ecrã. A 1920x1080 podia não ser visto: o jogo só acabava um minuto depois, por nada mexer no minimapa, e as estatísticas não apareciam.

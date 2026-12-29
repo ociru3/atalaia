@@ -84,18 +84,23 @@ for alturas, quit_ in ((MENU_NORMAL, .443), (MENU_CONVITES, .47)):
     assert ecras.estado(img) == ecras.MENU_JOGO and abs(ecras.sair(img, ecras.MENU_JOGO)[1] - quit_) < .004
 
 
-def resultado(img, fundo=(26, 26, 26)):
+def resultado(img, fundo=(26, 26, 26), no_cofre=False):
     """O quadro "Game over" do CaptureAge, com as medidas do verdadeiro."""
     d, (w, h) = ImageDraw.Draw(img), img.size
     d.rectangle([.344 * w, 0, .656 * w, .652 * h], fill=fundo)
-    d.rectangle([.402 * w, .607 * h, .475 * w, .642 * h], fill=(204, 180, 105))
+    d.rectangle([.402 * w, .607 * h, .475 * w, .642 * h], fill=(35, 35, 35) if no_cofre else (204, 180, 105))
+    if no_cofre:  # "Saved to Vault", as riscas
+        for n in range(6):
+            d.line([(.402 + .013 * n) * w, .642 * h, (.41 + .013 * n) * w, .607 * h], fill=(54, 54, 54), width=8)
+    for a, b in ((.4805, .5432), (.549, .598)):
+        d.rectangle([a * w, .607 * h, b * w, .642 * h], fill=(38, 38, 38))
     return img
 
 
 AREIA = (215, 175, 115)
 assert ecras.vitoria(resultado(Image.new("RGB", (2560, 1440), AREIA)))
-for medida in ((2560, 1440), (1920, 1080)):  # a altura do quadro varia, e a 1920x1080 o botao pode cair uns pixeis ao lado
-    quadro = resultado(Image.new("RGB", medida, AREIA))
+for medida, no_cofre in (((2560, 1440), False), ((1920, 1080), False), ((2560, 1440), True), ((1920, 1080), True)):  # a altura do quadro varia, e a 1920x1080 o botao pode cair uns pixeis ao lado
+    quadro = resultado(Image.new("RGB", medida, AREIA), no_cofre=no_cofre)
     for dx in (-6, 0, 6):
         for dy in range(-60, 100, 7):
             y = ecras.vitoria(ImageChops.offset(quadro, dx, dy))
