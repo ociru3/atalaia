@@ -157,6 +157,10 @@ a = m.Ataques(tropas_batalha=15, tropas_de_cada_lado=3)
 r = [a.ver(exercitos(12, 12, t), (307, 151), t * 2, dict.fromkeys((1, 2), n))[1] for t, n in enumerate([9] * 5 + [6] * 5 + [4] * 3)]
 assert r[4:10] == [True] * 6 and not any(r[10:]), r                           # 12 ja nao comecavam uma, mas aguentam a que se segue
 
+assert a.lutam == (4, 8) and a.acesa, a.lutam
+a.ver([m.ler(mapa(*FIXO), {1, 2})] * 5, (307, 151), 99)
+assert a.lutam == (0, 0) and not a.acesa
+
 # 12. reliquias: uma unidade a passar por cima de uma parece um ataque, mas elas estao sempre la
 def com_reliquia(tapada=False, ataque=None):
     """Uma reliquia; `tapada`: um soldado passa-lhe por cima em duas das cinco imagens."""

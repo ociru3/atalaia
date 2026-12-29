@@ -474,7 +474,7 @@ class Realizador(Observador):
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
         cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log, self.pedidas) if self.cfg.get("cao") else None
-        momentos = Momentos(self.cfg["cao"].get("quase") if cao else None)
+        momentos = Momentos(self.cfg["cao"].get("quase"), self.cfg["cao"].get("muito")) if cao else Momentos()
         chat = Chat(self.cfg["registo"]["gravacoes"], self.aberto, log) if cao else None
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
@@ -563,7 +563,7 @@ class Realizador(Observador):
                 guerra = not momentos.a_cacar  # a caca tambem pisca
                 modo = "batalha grande" if camara.ataques.acesa else decisao[0]  # o cao reage aos piscos, haja ou nao muitas tropas
                 cao.ver(modo, grandes, momentos.lidas, momentos.idade, camara.ataques.juntos if guerra else 0, momentos.tarde,
-                        len(camara.ataques.novos) if guerra else 0, momentos.perdidas, self.ver_chat(chat, momentos.relogio))
+                        len(camara.ataques.novos) if guerra else 0, momentos.perdidas, self.ver_chat(chat, momentos.relogio), camara.ataques.lutam)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 

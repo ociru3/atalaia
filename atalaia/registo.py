@@ -56,7 +56,7 @@ class Registo:
         s = round(self.relogio() - self.inicio, 1)
         linha = dict(s=s, hora=time.strftime("%H:%M:%S", time.localtime(self.relogio())), modo=modo, ponto=_curto(ponto), clique=clique,
                      piscos=[_curto(p) for p in piscos], unidades=unidades,
-                     regioes=[dict(batalha=b, unidades=round(u), ponto=_curto(p), tropas=t) for b, u, p, t, _ in regioes])
+                     regioes=[dict(batalha=b, unidades=round(u), ponto=_curto(p), tropas=t) for b, u, p, t, *_ in regioes])
         if contas and any(contas):
             linha["contas"] = contas
         if recursos:

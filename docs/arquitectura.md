@@ -46,6 +46,12 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Castle ou Imperial em breve | A comida, o ouro e a idade no brasão de cada jogador, no topo | O primeiro jogador passa quase o preço da idade seguinte, e ninguém a clicou ainda. Uma vez por partida |
 | Primeiro ataque | Os piscos do minimapa e as tropas, no topo | O primeiro pisco com unidades dos dois jogadores ao pé, quando já há mais tropas do que os batedores. Uma vez por partida |
 | Town Center parado | A coluna IDL TC da tabela em baixo, e a idade no topo | Mais de 2 minutos ao todo antes da Castle Age, em duas leituras seguidas. Uma vez por jogador |
+| Recursos a mais | O ouro, a comida e a madeira, no topo | Mais de 1000 de ouro, 1500 de comida ou 1000 de madeira em duas leituras seguidas. Uma vez por jogador e por recurso |
+| Exército perdido | A tabela K/D em baixo | Morrem 5 ou mais tropas de um jogador de uma vez, sem ser por um mangonel. Só depois dos dois gritos da partida, e uma vez |
+| Poucas tropas | As tropas e o relógio, no topo | Aos 20 minutos de jogo um dos jogadores tem menos de 10. Uma vez por partida |
+| Feudal tarde | A idade e o relógio, no topo | Aos 13 minutos de jogo ninguém chegou à Feudal. Uma vez por partida |
+| Jogo longo | O relógio, no topo | O jogo chega aos 60 minutos. Uma vez por partida |
+| Batalha na Feudal | Os piscos, a idade e a estimativa de tropas na zona | Na Feudal Age, três piscos juntos e cerca de 8 tropas à volta, 3 de cada jogador. Uma vez por partida |
 | Pausa | O relógio do jogo | Parado 8 segundos a meio da partida, com a internet a funcionar. Uma vez por pausa |
 | Fim do jogo | O quadro do resultado, ou o minimapa parado | Passa à frente de tudo. Uma vez por partida |
 | Batalha com muitas tropas | Os piscos do minimapa e as tropas no topo | Há uma batalha grande e pelo menos 30 tropas nos dois lados. Na Imperial tem outro nome |

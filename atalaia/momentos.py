@@ -14,6 +14,12 @@ EDIFICIO, PERDAS, LUTA = "edificio_destruido", "muitas_baixas", "mangonel_luta"
 CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
 PRIMEIRO, PARADO = "primeiro_ataque", "tc_parado"
+MUITO = dict(ouro=1000, comida=1500, madeira=1000)  # mais do que isto por gastar; os eventos chamam-se muito_ouro, muita_comida e muita_madeira
+A_MAIS = dict(ouro="muito_ouro", comida="muita_comida", madeira="muita_madeira")
+EXERCITO, POUCAS, LONGO, TARDE = "exercito_perdido", "poucas_tropas", "jogo_longo", "feudal_tarde"
+AOS_20 = dict(relogio=1200, tropas=10)  # quem aos 20 minutos de jogo tem menos do que isto
+JOGO_LONGO, FEUDAL_TARDE = 3600, 780    # segundos de jogo
+A_HORA = 60          # segundos de jogo durante os quais ainda vem a proposito
 TC_PARADO = 120  # segundos, ao todo, com o Town Center parado
 PAUSA, PARADO_HA = "pausa", 8  # segundos reais com o relogio do jogo parado
 JA_IA_A_MEIO = 600   # segundos de jogo; a quem chega depois disto ja lhe escapou o primeiro ataque
@@ -52,7 +58,9 @@ class Pausa:
 class Momentos:
     """Um por partida. `ver` devolve os momentos novos desta leitura."""
 
-    def __init__(self, quase=None):
+    def __init__(self, quase=None, muito=None):
+        self.muito, self.tinham, self.ditos = {**MUITO, **(muito or {})}, {}, set()  # os limites; a ultima leitura de cada recurso; de quem ja se disse
+        self.seguidas = {}                 # {momento: quantas leituras seguidas o confirmam}
         self.quase = {**QUASE, **(quase or {})}
         self.avisados = set()              # cada aviso, uma vez por partida: e para o primeiro que la chega
         self.idade = self.vista = 0        # a maior que ja se viu a qualquer dos dois; conta a segunda leitura
@@ -168,6 +176,31 @@ class Momentos:
             if comida > preco[0] and ouro > preco[1] and antes[0] > .6 * preco[0] and antes[1] > .6 * preco[1]:
                 self.avisados.add(aviso)
                 novos.append(aviso)
+        return novos + self._a_mais(ecras.madeiras(ecra)) + self._horas()
+
+    def _a_mais(self, madeiras):
+        """Quem tem recursos a mais por gastar, em duas leituras seguidas. Uma vez por jogador e por recurso."""
+        novos = []
+        for lado, ((comida, ouro, _), madeira) in enumerate(zip(self.recursos, madeiras)):
+            for nome, tem in (("ouro", ouro), ("comida", comida), ("madeira", madeira)):
+                if tem is None:
+                    continue
+                antes, self.tinham[nome, lado] = self.tinham.get((nome, lado), 0), tem
+                if (nome, lado) not in self.ditos and min(antes, tem) > self.muito[nome]:
+                    self.ditos.add((nome, lado))
+                    novos.append(A_MAIS[nome])
+        return novos
+
+    def _horas(self):
+        """O que so se diz a uma certa hora do jogo, uma vez por partida e com duas leituras seguidas a concordar."""
+        idades, tropas = [idade for _, _, idade in self.recursos], [c[0] for c in self.lidas if c]
+        ha = lambda inicio: inicio <= self.relogio < inicio + A_HORA
+        casos = {TARDE: ha(FEUDAL_TARDE) and None not in idades and max(idades) < 2,
+                 POUCAS: ha(AOS_20["relogio"]) and len(tropas) == 2 and min(tropas) < AOS_20["tropas"],
+                 LONGO: ha(JOGO_LONGO)}
+        self.seguidas = {nome: self.seguidas.get(nome, 0) + 1 for nome, sim in casos.items() if sim}
+        novos = [nome for nome, n in self.seguidas.items() if n >= 2 and nome not in self.ditos]
+        self.ditos.update(novos)
         return novos
 
     def _mortes(self, lado, antes):
@@ -188,8 +221,8 @@ class Momentos:
                 self.perdidas = tropas
                 return [MANGONEL]
             if tropas >= 2:
-                return [LUTA]
-        return [PERDAS] if tropas >= MUITAS else []
+                return [LUTA] + [EXERCITO] * (tropas >= UM_TIRO)
+        return [PERDAS] * (tropas >= MUITAS) + [EXERCITO] * (tropas >= UM_TIRO)
 
     def _javali(self, lado):
         """No inicio do jogo, morreu um aldeao que o adversario nao matou. Confirma-se na leitura seguinte."""

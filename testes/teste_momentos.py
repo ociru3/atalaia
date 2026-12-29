@@ -112,7 +112,7 @@ assert ecras.trebs_abertas(quadro(CARROCA, 259, 80)) == [False, False]
 def fingir(**leituras):
     """O que `Momentos` le do ecra: nada, menos o que se der aqui."""
     nada = dict(contas=lambda e: [None, None], baixas=lambda e: [None, None], mangoneis=lambda e: [False, False], trebs_abertas=lambda e: [False, False],
-                parados=lambda e: [None, None], recursos=lambda e: [(None, None, None)] * 2)
+                parados=lambda e: [None, None], recursos=lambda e: [(None, None, None)] * 2, madeiras=lambda e: [None, None])
     momentos.ecras = SimpleNamespace(**{**nada, **leituras})
 
 
@@ -143,7 +143,7 @@ assert ecras.baixas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, No
 
 
 # --- mortes ao longo do jogo
-def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
+def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000, exercito=False):
     """`leituras`: [(esquerda, direita)], cada um (tropas mortas, aldeoes mortos, valor) ou None. Mata sempre o outro."""
     m, achados = partida(), []
     for n, par in enumerate(leituras):
@@ -152,7 +152,7 @@ def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
             lidas.append(eu and Baixas(eu[0] + eu[1], ele[0] + ele[1] - (len(ele) > 3) if ele else 0, eu[1], ele[1] - (len(ele) > 3) if ele else 0, eu[2]))
         fingir(baixas=lambda e: lidas, mangoneis=lambda e: list(mangoneis))
         achados += [(n, a) for a in m.ver(None, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
-    return achados, m.perdidas
+    return [a for a in achados if (a[1] == "exercito_perdido") is exercito], m.perdidas
 
 
 dele = (6, 3, 1700)
@@ -171,6 +171,10 @@ assert jogar([((5, 0, 2900), dele), ((5, 9, 2900), dele)])[0] == []             
 assert jogar([((5, 0, 2900), dele), ((95, 0, 2700), dele)])[0] == []            # um algarismo mal lido
 assert jogar([((5, 0, 2900), dele), (None, dele), ((11, 0, 2700), dele)])[0] == [(2, PERDAS)]
 
+SEIS, CINCO = tiro[:2], [((5, 0, 2900), dele), ((10, 0, 2700), dele)]
+assert jogar(SEIS, exercito=True)[0] == jogar(CINCO, exercito=True)[0] == [(1, "exercito_perdido")]
+assert jogar(SEIS, (False, True), exercito=True)[0] == []                       # um tiro de mangonel tem a sua frase
+assert jogar([((5, 0, 2900), dele), ((9, 0, 2700), dele)], exercito=True)[0] == []
 cedo, vivo, morto = dict(inicio=300), (0, 0, 80), (0, 1, 80, "javali")
 assert jogar([(vivo, vivo), (morto, vivo), (morto, vivo), (morto, vivo)], **cedo)[0] == [(2, JAVALI)]
 assert jogar([(vivo, vivo), (morto, vivo), (vivo, vivo)], **cedo)[0] == []       # um algarismo mal lido
@@ -264,6 +268,36 @@ assert em_breve([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
 assert em_breve([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
 assert em_breve([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
 assert em_breve([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
+# mais de 1000 de ouro, em duas leituras seguidas, uma vez por jogador e em qualquer idade
+OURO = [(100, n, None) for n in (900, 1000, 1001, 1040, 300, 1500, 1500)]
+nada = (None, None, 3)
+assert em_breve([(o, nada) for o in OURO]) == em_breve([(nada, o) for o in OURO]) == [(3, "muito_ouro")]
+assert em_breve([(o, o) for o in OURO]) == [(3, "muito_ouro")] * 2
+assert em_breve([((None, 1200, 3), nada)] * 3) == [(1, "muito_ouro")]
+assert em_breve([((100, n, 3), nada) for n in (200, 9000, 210, 220)]) == []    # um algarismo mal lido
+assert em_breve([((n, 0, None), nada) for n in (1400, 1501, 1500, 1600, 1700)]) == [(4, "muita_comida")]
+
+
+def pela_hora(inicio, idades=(2, 2), tropas=(20, 20), leituras=40, passo=4, madeiras=(0, 0)):
+    m, achados = partida(), []
+    fingir(recursos=lambda e: [(0, 0, i) for i in idades], contas=lambda e: [t if t is None else (t, 30) for t in tropas], madeiras=lambda e: list(madeiras))
+    for n in range(leituras):
+        achados += [(inicio + passo * n, a) for a in m.ver(None, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
+    return achados
+
+
+assert pela_hora(700, (1, 1.5)) == [(784, "feudal_tarde")]
+assert pela_hora(700, (1, 2)) == pela_hora(700, (1, None)) == pela_hora(900, (1, 1)) == []  # um ja la esta; nao se leu; ja passou a hora
+assert pela_hora(1100, tropas=(9, 40)) == [(1204, "poucas_tropas")]
+assert pela_hora(1100, tropas=(10, 40)) == pela_hora(1100, tropas=(9, None)) == pela_hora(1300, tropas=(2, 2)) == []
+assert pela_hora(3500) == [(3604, "jogo_longo")] and pela_hora(3700) == pela_hora(2000) == []
+assert pela_hora(2000, madeiras=(1001, 1000)) == [(2004, "muita_madeira")]
+fingir()
+topo_ = cima((45, 393, 3), (34, 445, 3))
+for x0, texto in ((306, "1204"), (1851, "87")):
+    for n, c in enumerate(texto):
+        topo_.paste(Image.frombytes("L", (8, 12), ecras._TONS[c]).resize((11, 19)), (x0 + 4 + 13 * n, 5))
+assert ecras.madeiras(topo_) == [1204, 87] and ecras.madeiras(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]
 # o aviso e para antes do clique
 assert em_breve([((650, 160, 2), pobre), ((20, 10, 2.5), pobre), ((650, 100, 2.5), pobre), ((720, 160, 2.5), pobre)]) == []
 m = Momentos()

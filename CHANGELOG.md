@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.21 (29/12/2026)
+
+- Oito pensamentos novos do cão: recursos a mais (1000 de ouro, 1500 de comida ou 1000 de madeira, uma vez por jogador), batalha na Feudal Age com cerca de 8 tropas, exército perdido depois dos dois gritos, menos de 10 tropas aos 20 minutos, ninguém na Feudal aos 13 e jogo com 60 minutos (uma vez por partida).
+
 ## 1.20 (29/12/2026)
 
 - Batalha grande: além dos piscos, a câmara exige agora cerca de 15 tropas na zona e pelo menos 3 de cada jogador. Aldeões atacados por meia dúzia de soldados contam como ataque pequeno, e a câmara volta a alternar entre ataques.

@@ -399,6 +399,11 @@ def recursos(img):
     return [(_numero(img, *comida, True), _numero(img, *ouro, True), _idade(img, x0)) for comida, ouro, x0 in _RECURSOS]
 
 
+def madeiras(img):
+    """A madeira do jogador da esquerda e a do da direita, 126 pixeis antes da comida; None onde nao se leu."""
+    return [_numero(img, x0 - 126, y0, x1 - 126, y1, True) for (x0, y0, x1, y1), *_ in _RECURSOS]
+
+
 def parados(img):
     """Segundos que o Town Center de cada jogador ja esteve parado: a coluna IDL TC da tabela em baixo. None se nao se leu."""
     return [_minutos(_cinzento(img, 2350, y, 2446, y + 26), img.width < 2560) for y in (1323, 1384)]  # a linha de cima e a do jogador da esquerda

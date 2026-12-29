@@ -293,6 +293,7 @@ class Ataques:
         self.tropas_batalha, self.tropas_de_cada_lado = tropas_batalha, tropas_de_cada_lado
         self.desde_quando = {}  # {(x, y): [cor, quando apareceu, quando se viu]}
         self.acesa = False      # a regiao onde a camara esta tem piscos de batalha, com ou sem tropas
+        self.lutam = 0, 0       # nessa regiao: tropas do jogador que tem menos, e dos dois juntos (estimativa)
         self.em_batalha = None  # onde esta a batalha grande que se segue
         self.vistos = []      # [(hora, [(x, y, pixeis)])] em fraccoes do minimapa
         self.anteriores = []  # cores das ultimas leituras, para saber o que se mexe
@@ -349,14 +350,15 @@ class Ataques:
             unidades = sum(1 for m in moveis if _perto(m, meio)) + sum(p[2] for p in grupo) / len(self.vistos)
             menos, mais = self._tropas(soltas, meio, tropas)
             acesa = juntos >= self.piscos_batalha
-            out.append((acesa and self._batalha(meio, menos, mais), unidades, meio, round(menos + mais), acesa))
+            out.append((acesa and self._batalha(meio, menos, mais), unidades, meio, round(menos + mais), acesa, round(menos)))
         return sorted(out, reverse=True)
 
     def ver(self, leituras, tamanho, agora, tropas=None):
         """(ponto, batalha) para onde apontar a camara, ou None se nada pisca. `tropas`: {cor: quantas tem no jogo todo}, se se souber."""
         decisao = self._ver(leituras, tamanho, agora, tropas)
         self.em_batalha = decisao[0] if decisao and decisao[1] else None
-        self.acesa = any(r[4] and _perto(r[2], decisao[0]) for r in self.regioes) if decisao else False
+        aqui = next((r for r in self.regioes if decisao and _perto(r[2], decisao[0])), None)
+        self.acesa, self.lutam = (aqui[4], (aqui[5], aqui[3])) if aqui else (False, (0, 0))
         return decisao
 
     def _ver(self, leituras, tamanho, agora, tropas):

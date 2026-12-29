@@ -12,7 +12,7 @@ CFG = json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))["ca
 G, A, M = "batalha grande", "ataque", "movimento de tropas"
 
 
-def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None), castle=999, repousos=None, piscos=4, tarde=(), ataques=0, idade=2, tudo=False):
+def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None), castle=999, repousos=None, piscos=4, tarde=(), ataques=0, idade=2, tudo=False, lutam=(0, 0)):
     """`plano`: [(ate que segundo, modo)]; `momentos`: {segundo: nome}. Devolve [(segundo, estado)] e os avisos."""
     t, feitas, avisos = [0], [], []
     repousos = [] if repousos is None else repousos
@@ -28,7 +28,7 @@ def correr(plano, falha=False, passo=2, momentos={}, contas=(None, None), castle
     cao = Cao(CFG, pedir, lambda: t[0], avisos.append)
     for fim, modo in plano:
         while t[0] < fim:
-            cao.ver(modo, [momentos[t[0]]] if t[0] in momentos else [], contas, 3 if t[0] >= castle else idade, piscos, tarde, ataques, 3)
+            cao.ver(modo, [momentos[t[0]]] if t[0] in momentos else [], contas, 3 if t[0] >= castle else idade, piscos, tarde, ataques, 3, lutam=lutam)
             t[0] += passo
     return feitas, avisos
 
@@ -100,6 +100,17 @@ def sem_obs(dados): raise RuntimeError("sem OBS")
 vezes = []
 Cao(CFG, sem_obs, lambda: 0, vezes.append).ver(M)
 assert vezes == []
+# uma batalha na Feudal tem o seu pensamento, uma vez por partida; depois volta a furia
+F = [(10, M), (40, G), (60, M), (90, G)]
+assert correr(F, lutam=(3, 8))[0] == [(10, "batalha_feudal"), (60, "furia")]
+assert correr(F, lutam=(3, 8), piscos=3)[0] == [(10, "batalha_feudal")]
+for k in (dict(lutam=(2, 20)), dict(lutam=(3, 7)), dict(lutam=(9, 20), idade=3), dict(lutam=(9, 20), idade=1)):
+    assert correr(F, **k)[0] == [(10, "furia"), (60, "furia")], k
+assert correr(F, lutam=(9, 20), piscos=0)[0] == []  # a caca
+assert correr([(300, M)], momentos={10: "muito_ouro", 40: "muito_ouro", 200: "muito_ouro"})[0] == [(10, "muito_ouro"), (200, "muito_ouro")]
+# o exercito perdido so tem frase depois dos dois gritos da partida
+P, X = "muitas_baixas", "exercito_perdido"
+assert correr([(300, M)], momentos={10: X, 40: P, 70: X, 100: P, 130: X, 200: X})[0] == [(40, "grito"), (100, "grito"), (130, X)]
 print("ok")
 
 # o fim do jogo nao espera que ele acabe de cantar, e um OBS avariado nao o deixa parar o programa
