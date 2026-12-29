@@ -8,13 +8,11 @@ from castelos import Castelos
 CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
 CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
-CLIQUE = {1: (400, 0), 2: (600, 120), 3: (600, 480)}  # comida e ouro que desaparecem quando se clica a idade seguinte a esta
 PRIMEIRO, PARADO = "primeiro_ataque", "tc_parado"
 PAUSA, PARADO_HA = "pausa", 8  # segundos reais com o relogio do jogo parado
 JA_IA_A_MEIO = 600   # segundos de jogo; a quem chega depois disto ja lhe escapou o primeiro ataque
 SO_CACA = 900        # segundos de jogo; daqui em diante um pisco e guerra, mesmo que nao se visse o primeiro ataque
 AO_PE = 8            # pixeis do minimapa: a cacar so ha unidades de um jogador a volta do pisco
-SEM_IDADE = 1200     # segundos de jogo; ate aqui, um brasao que nao se leu nao impede o aviso de Castle
 PRIMEIRO_CASTELO = 780  # segundos de jogo; nas partidas gravadas o primeiro foi mandado construir aos 855
 MAPA = 307, 151      # tamanho do minimapa em que `px` vem
 SALTO_MAXIMO = 8     # segundos de jogo entre leituras: mais do que isso e o CaptureAge a acelerar
@@ -26,8 +24,7 @@ CONFIRMAR_ALDEAO = 10  # segundos de jogo: um aldeao que se esconde no Town Cent
 class TownCenter:
     """O Town Center de um jogador, antes da Castle Age: ha quanto tempo nao sai de la um aldeao.
 
-    Tambem investiga, e isso nao se ve no ecra. A passagem de idade reconhece-se pela comida que desaparece;
-    para o resto (Loom, Wheelbarrow) da-se o desconto do tempo que demoram.
+    Tambem investiga. A passagem de idade ve-se no brasao; para o resto (Loom, Wheelbarrow) da-se o desconto do tempo que demoram.
     """
     PARADO = 120                 # segundos de jogo
     DESCONTO = {1: 25, 2: 75}    # por idade
@@ -35,23 +32,17 @@ class TownCenter:
 
     def __init__(self):
         self.desde = self.ultima = self.havia = None
-        self.idade, self.a_investigar, self.avisou = 0, False, False
+        self.idade, self.avisou = 0, False
 
-    def ver(self, relogio, aldeoes, idade, clicou):
-        """True uma vez por partida, quando passa dois minutos sem fazer nada."""
+    def ver(self, relogio, aldeoes, idade):
+        """True uma vez por partida, quando passa dois minutos sem fazer nada. `idade`: a do brasao, ver `ecras.recursos`."""
         if self.ultima is None or relogio - self.ultima > self.SEM_VER:
             self.desde = None
         nasceu = self.havia is not None and aldeoes > self.havia
-        self.ultima, self.havia = relogio, aldeoes
-        if clicou:
-            self.a_investigar = True
-        elif nasceu:
-            self.desde, self.a_investigar = relogio, False
-        if idade and idade > self.idade:
-            # A idade chegou: o Town Center ficou livre agora. Se nao se sabia a anterior, espera pelo proximo aldeao.
-            self.desde, self.a_investigar = relogio if self.idade else None, False
-            self.idade = idade
-        if self.avisou or self.a_investigar or self.desde is None or self.idade not in self.DESCONTO:
+        self.ultima, self.havia, self.idade = relogio, aldeoes, idade or self.idade
+        if nasceu or self.idade % 1:  # a passar de idade: ocupado ate la chegar
+            self.desde = relogio
+        if self.avisou or self.desde is None or self.idade not in self.DESCONTO:
             return False
         self.avisou = relogio - self.desde >= self.PARADO + self.DESCONTO[self.idade]
         return self.avisou
@@ -133,11 +124,14 @@ class Momentos:
         return self.comecou is not None and self.comecou <= JA_IA_A_MEIO and PRIMEIRO not in self.avisados and self.relogio < SO_CACA
 
     def _primeiro_ataque(self, piscos, px, cores):
-        """O primeiro pisco com unidades dos dois jogadores a volta."""
+        """O primeiro pisco com unidades dos dois jogadores a volta, quando ja ha mais tropas do que os batedores."""
         if self.comecou is None:
             self.comecou = self.relogio
         if PRIMEIRO in self.avisados or self.comecou > JA_IA_A_MEIO:
             return False
+        lidas = [c[1] for c in self.contas if c]
+        if lidas and max(lidas) < 2:
+            return False  # um javali cacado com o batedor do adversario a ver
         for fx, fy, _ in piscos:
             x, y, perto = fx * MAPA[0], fy * MAPA[1], {}
             for (a, b), cor in px.items():
@@ -157,27 +151,19 @@ class Momentos:
         self.recursos = ecras.recursos(ecra)
         maior = max(idade or 0 for _, _, idade in self.recursos)
         if maior == self.vista:
-            self.idade = max(self.idade, maior)
+            self.idade = max(self.idade, int(maior))
         self.vista = maior
-        if self.idade >= 3:
-            self.tarde.add(CASTLE)
-        if self.idade >= 4:
+        if maior > 2:
+            self.tarde.add(CASTLE)  # alguem ja clicou
+        if maior > 3:
             self.tarde.add(IMPERIAL)
         novos = []
         for lado, (comida, ouro, idade) in enumerate(self.recursos):
+            if self.lidas[lado] and self.idade < 3 and self.town_centers[lado].ver(self.relogio, self.lidas[lado][1], idade):
+                novos.append(PARADO)
             if None in (comida, ouro):
                 continue
-            antes, self.tinha[lado], aviso = self.tinha[lado], (comida, ouro), None
-            gastou = CLIQUE.get(idade) if antes else None
-            clicou = bool(gastou) and antes[0] - comida >= gastou[0] and antes[1] - ouro >= gastou[1]
-            if clicou and idade > 1:
-                self.tarde.add(CASTLE if idade == 2 else IMPERIAL)
-            if self.lidas[lado] and self.idade < 3 and self.town_centers[lado].ver(self.relogio, self.lidas[lado][1], idade, clicou):
-                novos.append(PARADO)
-            if max(self.idade, maior) < 3 and (idade or self.relogio < SEM_IDADE):
-                aviso = CASTLE
-            elif self.idade == 3 and idade == 3:
-                aviso = IMPERIAL
+            antes, self.tinha[lado], aviso = self.tinha[lado], (comida, ouro), {2: CASTLE, 3: IMPERIAL}.get(idade)
             if not aviso or aviso in self.avisados | self.tarde or not antes:
                 continue
             preco = self.quase[aviso]["comida"], self.quase[aviso]["ouro"]

@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.12 (29/12/2026)
+
+Correcções da auditoria à live desta noite.
+
+- As estatísticas do fim do jogo apareciam, mas nem sempre eram reconhecidas: o mapa claro atrás do quadro confundia-se com as letras.
+- A idade de cada jogador lê-se no brasão nas quatro idades. Sem cor, o brasão diz que já se clicou a seguinte, e o programa passou a contar com isso.
+- O aviso de Town Center parado saía em todas as partidas, durante a passagem para Feudal. Já não sai.
+- O primeiro ataque do jogo precisa de tropas: um javali caçado com o batedor do adversário ao pé já não conta.
+
 ## 1.11 (29/12/2026)
 
 - O cão diz "GG" quando o jogo termina, mesmo que esteja a meio de outra fala ou da música.

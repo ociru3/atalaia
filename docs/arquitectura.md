@@ -30,8 +30,8 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Tiro de mangonel | As tropas de cada jogador, no topo | Um jogador perde 6 ou mais entre duas leituras, o outro quase nenhuma, e tem mangonéis entre as suas unidades |
 | Aldeão morto pelo javali | Os aldeões de cada jogador, no topo | Nos primeiros 8 minutos falta um aldeão que não volta, e o adversário só tem o batedor |
 | Castle ou Imperial em breve | A comida, o ouro e a idade no brasão de cada jogador, no topo | O primeiro jogador passa quase o preço da idade seguinte, e ninguém a clicou ainda. Uma vez por partida |
-| Primeiro ataque | Os piscos do minimapa | O primeiro pisco com unidades dos dois jogadores ao pé. Uma vez por partida |
-| Town Center parado | Os aldeões, a comida e a idade, no topo | Antes da Castle Age, 2 minutos sem sair um aldeão, descontando a passagem para Feudal, o Loom e o Wheelbarrow |
+| Primeiro ataque | Os piscos do minimapa e as tropas, no topo | O primeiro pisco com unidades dos dois jogadores ao pé, quando já há mais tropas do que os batedores. Uma vez por partida |
+| Town Center parado | Os aldeões e a idade, no topo | Antes da Castle Age, 2 minutos sem sair um aldeão, descontando a passagem para Feudal, o Loom e o Wheelbarrow |
 | Pausa | O relógio do jogo | Parado 8 segundos a meio da partida, com a internet a funcionar. Uma vez por pausa |
 | Fim do jogo | O quadro do resultado, ou o minimapa parado | Passa à frente de tudo. Uma vez por partida |
 | Batalha com muitas tropas | Os piscos do minimapa e as tropas no topo | Há uma batalha grande e pelo menos 30 tropas nos dois lados |

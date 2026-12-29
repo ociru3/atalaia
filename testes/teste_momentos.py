@@ -110,24 +110,20 @@ assert jogar([ele, ele] + [((1, 12), (1, 15))] * 6, **cedo) == []
 
 # --- comida, ouro e idade
 def cima(*valores):
-    """Um ecra com (comida, ouro, tracos do brasao) de cada jogador. O V de IV sao dois tracos que se juntam em baixo."""
+    """Um ecra com (comida, ouro, idade) de cada jogador. Sem cor, o brasao e o da idade a caminho: 1.5 e o II apagado."""
     img = Image.new("RGB", (2560, 1440), (34, 34, 34))
-    d = ImageDraw.Draw(img)
     for (comida, ouro, x0), (*numeros, idade) in zip(ecras._RECURSOS, valores):
         for (x, y, *_), texto in zip((comida, ouro), map(str, numeros)):
             for c in texto:
                 img.paste(Image.frombytes("L", (8, 12), ecras._TONS[c]).resize((11, 19)), (x + 4, y + 4))
                 x += 13
-        for n in range(1 if idade == 4 else idade):
-            d.rectangle((x0 + 10 + 7 * n, 14, x0 + 11 + 7 * n, 28), fill="white")
-        if idade == 4:
-            for lado in (-1, 1):
-                d.line((x0 + 23 + 6 * lado, 14, x0 + 23, 28), fill="white", width=2)
+        brasao = Image.frombytes("L", (18, 8), ecras._IDADES[int(idade + .5)]).resize((36, 16), Image.NEAREST)
+        img.paste(Image.merge("RGB", (brasao.point([min(255, v + (0 if idade % 1 else 40)) for v in range(256)]), brasao, brasao)), (x0, 13))
     return img
 
 
 
-for par in [((45, 393, 3), (34, 445, 3)), ((701, 151, 2), (68, 1207, 4)), ((0, 9, 1), (1444, 786, 2))]:
+for par in [((45, 393, 3), (34, 445, 3)), ((701, 151, 2), (68, 1207, 4)), ((0, 9, 1), (1444, 786, 2)), ((520, 9, 1.5), (90, 10, 2.5)), ((520, 9, 3.5), (90, 10, 4))]:
     assert ecras.recursos(cima(*par)) == list(par), (par, ecras.recursos(cima(*par)))
 assert ecras.recursos(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [(None, None, None)] * 2
 
@@ -150,8 +146,8 @@ assert avisos([(s, s) for s in sobe]) == [(2, CASTLE)]                       # e
 assert avisos([((700, 150, 2), pobre)] * 5) == avisos([((900, 100, 2), pobre)] * 5) == []  # mais de 700 e de 150
 assert avisos([(pobre, pobre), ((720, 160, 2), pobre), (pobre, pobre)]) == []  # um algarismo mal lido
 assert avisos([(s, (50, 50, 3)) for s in sobe]) == avisos([(pobre, pobre)] + [(s, (50, 50, 3)) for s in sobe[2:4]]) == []                        # o outro ja la esta
-assert avisos([((c, o, None), pobre) for c, o, _ in sobe]) == [(2, CASTLE)]  # brasao por ler, ainda cedo
-assert avisos([((c, o, None), pobre) for c, o, _ in sobe], inicio=1500) == []
+assert avisos([((c, o, None), pobre) for c, o, _ in sobe]) == avisos([((c, o, 1.5), pobre) for c, o, _ in sobe]) == []  # so em Feudal se clica Castle
+assert avisos([(s, (50, 50, 2.5)) for s in sobe]) == []                      # o outro ja clicou
 rico = [(n, 720, 3) for n in (820, 880, 940, 1000)]
 assert avisos([(r, pobre) for r in rico], inicio=1800) == [(2, IMPERIAL)]
 assert avisos([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
@@ -159,20 +155,20 @@ assert avisos([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # a
 assert avisos([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
 assert avisos([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
 # o aviso e para antes do clique
-assert avisos([((650, 160, 2), pobre), ((20, 10, 2), pobre), ((650, 100, 2), pobre), ((720, 160, 2), pobre)]) == []
+assert avisos([((650, 160, 2), pobre), ((20, 10, 2.5), pobre), ((650, 100, 2.5), pobre), ((720, 160, 2.5), pobre)]) == []
 m = Momentos()
 assert CASTLE not in m.tarde
 
 
 # --- Town Center parado
-def parado(aldeoes, comida=lambda t: 100, ouro=lambda t: 100, idade=lambda t: 1, ate=700, passo=6, inicio=200, buraco=()):
+def parado(aldeoes, idade=lambda t: 1, ate=700, passo=6, inicio=200, buraco=()):
     """`aldeoes(t)` etc.: o que o topo mostra ao segundo `t` do jogo, para o jogador da direita."""
     m, achados = Momentos(), []
     m.castelos.ver = lambda *a: 0
     for t in range(inicio, ate, passo):
         momentos.ecras = type("E", (), dict(
             contas=staticmethod(lambda e: [(1, t // 25), None if t in buraco else (1, aldeoes(t))]), mangoneis=staticmethod(lambda e: [False, False]),
-            recursos=staticmethod(lambda e: [(100, 100, idade(t)), (comida(t), ouro(t), idade(t))])))
+            recursos=staticmethod(lambda e: [(100, 100, idade(t)), (None, 100, idade(t))])))
         achados += [(t, a) for a in m.ver(None, None, {}, {1, 2}, t, t) if a == PARADO]
     return achados
 
@@ -183,12 +179,12 @@ f = parado(lambda t: min(t, 300) // 25)  # o ultimo nasce aos 300: 120 de folga 
 assert len(f) == 1 and 445 <= f[0][0] <= 455, f
 assert parado(lambda t: min(t, 300) // 25 + max(0, t - 425) // 25) == []     # voltou a produzir a tempo
 # a passagem para Feudal ocupa-o 130 segundos, e as vezes mais o Loom
-feudal = dict(aldeoes=lambda t: min(t, 300) // 25 + max(0, t - 455) // 25, comida=lambda t: 520 if t < 325 else 30, idade=lambda t: 1 if t < 455 else 2)
+feudal = dict(aldeoes=lambda t: min(t, 300) // 25 + max(0, t - 455) // 25, idade=lambda t: 1 if t < 325 else 1.5 if t < 455 else 2)
 assert parado(**feudal) == []
 f = parado(**{**feudal, "aldeoes": lambda t: min(t, 300) // 25}, ate=900)    # e depois de la chegar nao fez mais nada
 assert len(f) == 1 and 650 <= f[0][0] <= 662, f
 # a clicar Castle, ate ela chegar
-castle = dict(comida=lambda t: 820 if t < 400 else 30, ouro=lambda t: 230 if t < 400 else 20, idade=lambda t: 2 if t < 560 else 3)
+castle = dict(idade=lambda t: 2 if t < 400 else 2.5 if t < 560 else 3)
 assert parado(lambda t: min(t, 390) // 25, **castle, ate=900) == []
 assert parado(lambda t: min(t, 300) // 25, buraco=range(380, 420)) == []      # sem ver, nao conclui
 assert parado(lambda t: min(t, 300) // 25, idade=lambda t: None) == []
@@ -213,6 +209,11 @@ for relogio, caca in ((300, True), (880, True), (900, False)):
 dele, meu = {(150, 74): 1, (151, 74): 1}, {(156, 76): 2, (156, 77): 2}
 assert primeiro(dele | meu) == [PRIMEIRO]                                    # uma vez so
 assert primeiro(dele) == primeiro(dele | {(190, 76): 2, (190, 77): 2}) == []  # a cacar
+momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (1, 11)])
+assert primeiro(dele | meu) == []                                            # so ha batedores
+momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (2, 13)])
+assert primeiro(dele | meu) == [PRIMEIRO]
+momentos.ecras.contas = staticmethod(lambda e: [None, None])
 assert primeiro(dele | meu, piscos=()) == primeiro(dele | meu, inicio=900) == []
 
 momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),

@@ -1,6 +1,6 @@
 """Reconhece em que ecra esta o Age of Empires II, pelos botoes vermelhos (posicoes em fraccoes do ecra)."""
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 # ecra: (pontos que tem de ser vermelhos, pontos que nao podem ser, o que fazer para sair)
 CONFIRMAR = "confirmar saida"
@@ -272,22 +272,40 @@ def contas(img):
 
 
 # Fila de cima, por jogador: comida, ouro e o brasao com a idade em numeracao romana
-_RECURSOS = [((432, 1, 500, 28), (558, 1, 626, 28), 787), ((1977, 1, 2045, 28), (2103, 1, 2171, 28), 1733)]
+_RECURSOS = [((432, 1, 500, 28), (558, 1, 626, 28), 787), ((1977, 1, 2045, 28), (2103, 1, 2171, 28), 1739)]
+
+
+# Os numerais do brasao, em 18 x 8 tons de cinzento, tirados de 7 partidas reais
+_IDADES = {
+    1: bytes.fromhex("1f1e6069736a44374a493b3529284928191d134366737751437c9d6555583f2b204e132216744f714b343949f28b49443e3a35482321206b533628343f6bf1876f4524453c2d351f24321e4253385361ee985d402c38401c3a1c20561c3b3055486ce9a24e3728373f1d3d1f13631224382c6158e9964134493b2a32341e15564549473e4a3edf7a3142254819501c1d"),
+    2: bytes.fromhex("203f583d483edc624f3d93b3463f1d232220212d7331565fda65533994b54a4a171a202221215d343044de5e503a91af1835272221211f253b4a4353df57514394b1192f2d22221e241f23632b40df5f474194a51b2d2c1f212020211d4c2f43de5d434a97b2243026211f222020212c6f6573724e6064655a3e1f1f1f202020201e4f294327342a2b17232a201e1f20"),
+    3: bytes.fromhex("30241928547e5f5e80744d58827e88844d353027181e39e1623abf923836e576717c4a383126191d36e3633cbf8e2f3de274526b4e3a31271a1c33e3603ac392414fe57c62724835362d191c34e35c28be914340e87f5a4738343c2c181a34e55b24bc993c41e58c592a2d303c341c1a30e15f20bb923e4ae5682a272b2c265e19244ee76e39c59b4a6be474362e2d26"),
+    4: bytes.fromhex("271916283789ab9ca9977769ab8c5f22211e1f18131a1f3fae36aa661f1bb451552024211f1718130e45ad4e7c832b5692364d2e201f1d151e1e224da5455ca44b9a642b2c381f1d1f212c262e44943528a47abc413c4b39252221070e1619438e1c0d86a797546654483f1e201720211f439e210a5bc87d65524f473d1f1f2724252c6d8c5d4669a084717661573922"),
+}
 
 
 def _idade(img, x0):
-    """2 (Feudal) ou 3 (Castle) pelos tracos brancos do brasao que comeca em `x0`; 1 e 4 deduzidos; None se nao se percebe."""
-    ex, ey, tracos = img.width / 2560, img.height / 1440, []
-    parte = img.crop((round(x0 * ex), round(17 * ey), round((x0 + 36) * ex), round(27 * ey))).convert("RGB")
-    if parte.size != (36, 10):
-        parte = parte.resize((36, 10))
-    p = parte.load()
-    for y in range(10):
-        brancos = [x for x in range(36) if min(p[x, y]) > 190 and max(p[x, y]) - min(p[x, y]) < 45]
-        tracos.append(len(_faixas(brancos, 1)))
-    if tracos[0] == 3 and tracos[-1] == 2:
-        return 4  # o V fecha em baixo
-    return next((n for n in (1, 2, 3) if tracos.count(n) >= 8 and tracos[-2:] == [n, n]), None)
+    """A idade no brasao que comeca em `x0`: 1 (Dark) a 4 (Imperial); None se nao se percebe.
+
+    Mal alguem clica a idade seguinte, o brasao passa a ser o dela, sem cor ate la chegar: 2.5 e estar em Feudal a caminho de Castle.
+    """
+    ex, ey = img.width / 2560, img.height / 1440
+    parte = img.crop((round(x0 * ex), round(13 * ey), round((x0 + 36) * ex), round(29 * ey))).convert("RGB")
+    r, g, b = parte.split()
+    menor, maior = ImageChops.darker(ImageChops.darker(r, g), b), ImageChops.lighter(ImageChops.lighter(r, g), b)
+    visto = menor.resize((18, 8), Image.BOX).tobytes()
+    parecenca, idade = max((_parecidos(visto, molde), n) for n, molde in _IDADES.items())
+    if parecenca < .8:
+        return None
+    cor = sum(ImageChops.subtract(maior, menor).tobytes()) / (parte.width * parte.height)
+    return idade if cor > 12 else idade - .5
+
+
+def _parecidos(a, b):
+    """Correlacao entre duas imagens do mesmo tamanho: 1 e igual, 0 nada tem a ver."""
+    ma, mb = sum(a) / len(a), sum(b) / len(b)
+    variacao = sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / variacao ** .5 if variacao else 0
 
 
 def recursos(img):
@@ -343,30 +361,30 @@ def separadores(img):
     """{nome: (x, y)} dos separadores das estatisticas do CaptureAge, ou None se nao estao no ecra.
 
     Reconhece-os pelas seis palavras do canto superior direito, com as larguras certas entre si.
+    A volta do quadro ve-se o mapa, que pode ser tao claro como as letras: por isso podem sobrar faixas.
     """
     w, h = img.size
-    letras = _letras(img, .6, 0, 1, .056)
-    colunas = _faixas(sorted({x for x, _ in letras}), .007 * w)
-    if len(colunas) != len(_SEPARADORES):
-        return None
-    larguras = [b - a + 1 for a, b in colunas]
-    escala = sum(larguras) / sum(_SEPARADORES.values())
-    if any(abs(l / escala - certa) > .15 * certa for l, certa in zip(larguras, _SEPARADORES.values())):
-        return None
-    y = sorted(y for _, y in letras)[len(letras) // 2]
-    return {nome: ((a + b) / 2 / w, y / h) for nome, (a, b) in zip(_SEPARADORES, colunas)}
+    letras = _letras(img, .6, .03, 1, .056)
+    todas = _faixas(sorted({x for x, _ in letras}), .005 * w)
+    for i in range(len(todas) - len(_SEPARADORES) + 1):
+        colunas = todas[i:i + len(_SEPARADORES)]
+        larguras = [b - a + 1 for a, b in colunas]
+        escala = sum(larguras) / sum(_SEPARADORES.values())
+        if all(abs(l / escala - certa) <= .15 * certa for l, certa in zip(larguras, _SEPARADORES.values())):
+            alturas = sorted(y for x, y in letras if colunas[0][0] <= x <= colunas[-1][1])
+            return {nome: ((a + b) / 2 / w, alturas[len(alturas) // 2] / h) for nome, (a, b) in zip(_SEPARADORES, colunas)}
+    return None
 
 
 def voltar_ao_mapa(img):
-    """Onde esta "Return to Map", a ultima linha de texto do canto inferior direito, ou None."""
+    """Onde esta "Return to Map", no canto inferior direito, ou None. Conhece-se pela largura: por baixo do quadro ve-se o mapa."""
     w, h = img.size
-    letras = _letras(img, .9, .92, 1, 1)
-    linhas = _faixas(sorted({y for _, y in letras}), .004 * h)
-    if not linhas:
-        return None
-    a, b = linhas[-1]
-    x = [x for x, y in letras if a <= y <= b]
-    return (min(x) + max(x)) / 2 / w, (a + b) / 2 / h
+    letras = _letras(img, .9, .92, .984, 1)
+    for a, b in _faixas(sorted({y for _, y in letras}), .004 * h):
+        x = [x for x, y in letras if a <= y <= b]
+        if .056 * w < max(x) - min(x) < .065 * w and .008 * h < b - a < .02 * h:
+            return (min(x) + max(x)) / 2 / w, (a + b) / 2 / h
+    return None
 
 
 def estado(img):

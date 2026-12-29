@@ -32,7 +32,8 @@ class Cao:
         self._descansar("castle" if idade >= 3 else "normal", agora)
         if not grande:
             self.ja_reagiu = False
-        self.fila += [(nome, agora + (self.cfg["segundos_de_aviso"] if nome in AVISOS else FALA)) for nome in momentos]
+        self.fila += [(nome, agora + (self.cfg["segundos_de_aviso"] if nome in AVISOS else FALA)) for nome in momentos
+                      if nome not in [n for n, _ in self.fila]]
         self.fila = [(nome, ate) for nome, ate in self.fila if agora <= ate and nome not in tarde]
         self.fila.sort(key=lambda m: m[0] in AVISOS)  # primeiro o que acabou de acontecer
         if agora >= self.momento_em:
