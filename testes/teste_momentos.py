@@ -79,12 +79,29 @@ errado = topo((9, 47), (15, 44))
 errado.paste((26, 26, 26), ecras._CONTAS[0][2])
 assert ecras.contas(errado) == [None, (15, 44)]
 assert ecras.contas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]
-assert ecras.mangoneis(errado) == [False, False]
+assert ecras.mangoneis(errado) == ecras.trebs_abertas(errado) == [False, False]
+
+
+# --- as trebs: o CaptureAge muda o desenho quando abrem
+def quadro(desenho, x, y, numeros=False):
+    img = topo((9, 47), (15, 44))
+    img.paste(Image.frombytes("L", (9, 9), desenho).resize((45, 45), 0), (x, y))
+    if numeros:  # quantas ha, e quantas se estao a fazer
+        img.paste((235, 235, 235), (x + 25, y + 27, x + 45, y + 45))
+        img.paste((235, 235, 235), (x, y, x + 13, y + 18))
+    return img
+
+
+for x, y, certo in ((259, 80, [True, False]), (259 + 56 * 4, 149, [True, False]), (1808 + 56 * 7, 80, [False, True])):
+    assert ecras.trebs_abertas(quadro(ecras._TREB_ABERTA, x, y)) == ecras.trebs_abertas(quadro(ecras._TREB_ABERTA, x, y, True)) == certo
+    assert ecras.mangoneis(quadro(ecras._TREB_ABERTA, x, y)) == ecras.trebs_abertas(quadro(ecras._MANGONEL, x, y)) == [False, False]
+CARROCA = bytes.fromhex("8c3402151f196d6d8fbe4653a7946d6f4868be8cab7d5c6f7d715e6890836846946d7253809c654e51705c57586850425153776c517459576a786072597e96181a53617c5981847d261414197969574db7")
+assert ecras.trebs_abertas(quadro(CARROCA, 259, 80)) == [False, False]
 
 
 def fingir(**leituras):
     """O que `Momentos` le do ecra: nada, menos o que se der aqui."""
-    nada = dict(contas=lambda e: [None, None], baixas=lambda e: [None, None], mangoneis=lambda e: [False, False],
+    nada = dict(contas=lambda e: [None, None], baixas=lambda e: [None, None], mangoneis=lambda e: [False, False], trebs_abertas=lambda e: [False, False],
                 parados=lambda e: [None, None], recursos=lambda e: [(None, None, None)] * 2)
     momentos.ecras = SimpleNamespace(**{**nada, **leituras})
 
@@ -343,4 +360,13 @@ ditos = [m.ver(None, None, {}, {1, 2}, r, n * 2) for n, r in enumerate(andar + [
 assert ditos[-2:] == [["pausa"], []] and "pausa" not in m.tarde, ditos
 m.ver(None, None, {}, {1, 2}, 1326, 99)
 assert "pausa" in m.tarde                                            # ja recomecou: o cao cala-se
+print("ok")
+
+# as trebs dizem-se quando abrem, nao enquanto estao abertas; as do outro jogador tambem contam
+abertas, m = [[False, False], [True, False], [True, False], [True, True], [False, False], [True, False]], partida()
+vistos = []
+for n, a in enumerate(abertas):
+    fingir(trebs_abertas=lambda e: a)
+    vistos.append(momentos.TREBS in m.ver(None, None, {}, {1, 2}, 2000 + 4 * n, 2 * n))
+assert vistos == [False, True, False, True, False, True], vistos
 print("ok")

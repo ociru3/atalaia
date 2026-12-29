@@ -21,7 +21,9 @@ import nome_live
 import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, TERMINAR, VERSAO, Camara, Observador, Terminar, ler_config, log
-from cao import Cao
+from cao import CANCAO, Cao
+from chat import Chat
+from chat_live import ChatDaLive, codigo
 from momentos import MANGONEL, PAUSA, Momentos
 
 
@@ -55,6 +57,8 @@ class Realizador(Observador):
         self.listados = set()  # enderecos que ja estao no historico
         self.historico = []   # [(segundos na live, "A vs B", mapa)]
         self.cena_presa = None  # cena que tem de ficar no ar, mesmo que o OBS mude sozinho
+        self.aberto = time.time()  # quando se abriu a ultima partida: a gravacao dela e mais nova do que isto
+        self.pedidas, self.chat_live = {}, None  # o que o cao ja fez a pedido do chat, e quem ouve o do YouTube
         self.quedas, self.caida = 0, False  # vezes que o OBS perdeu a ligacao durante os jogos
 
     def por_cena(self, nome, prender=False):
@@ -180,7 +184,7 @@ class Realizador(Observador):
 
     def esperar_partida(self, ca):
         """Depois de abrir o link. True: a partida abriu; False: nao apareceu; None: o jogo mostrou um aviso."""
-        aberto = time.time()
+        aberto = self.aberto = time.time()
         limite, seguidas = self.agora() + ca["segundos_ate_refresh"], 0
         # Duas leituras seguidas fora do menu: uma so pode ser o jogo a redesenhar-se.
         while seguidas < 2 and (seguidas or self.agora() < limite):
@@ -431,12 +435,36 @@ class Realizador(Observador):
             notas.momento(nome, self.ecra)
         return grandes
 
+    def ver_chat(self, chat, relogio):
+        """O que os jogadores escreveram e ja se ve no CaptureAge, e os 106 do YouTube."""
+        escritas = chat.ver(relogio)
+        for nome, texto in escritas:
+            log(f"Chat do jogo, aos {relogio // 60}:{relogio % 60:02}: {texto}")
+        nomes = [nome for nome, _ in escritas]
+        if self.chat_live and CANCAO in self.chat_live.ver():
+            log("Chat do YouTube: 106.")
+            nomes.append(CANCAO)
+        return nomes
+
+    def ouvir_youtube(self):
+        """Liga-se ao chat da live. Sem ele, tudo o resto funciona."""
+        if self.chat_live or not self.cfg.get("cao"):
+            return
+        try:
+            ligacao = codigo(self.obs.paginas())
+        except Exception as e:
+            return log(f"Nao consegui procurar o chat do YouTube no OBS ({type(e).__name__}).")
+        if not ligacao:
+            return log("O OBS nao tem a caixa de chat do Restream: o 106 do YouTube fica desligado.")
+        self.chat_live = ChatDaLive(ligacao, log).comecar()
+
     def _acompanhar(self, jogo, notas):
         alvo = escolha.jogador_a_seguir(jogo, self.cfg["paises_prioritarios"])
         cores = cores_do_jogo(jogo)
         camara = Camara(self.cfg, self.agora, self.ir_para, alvo["nome"], alvo["cor"])
-        cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log) if self.cfg.get("cao") else None
+        cao = Cao(self.cfg["cao"], self.obs.cao, self.agora, log, self.pedidas) if self.cfg.get("cao") else None
         momentos = Momentos(self.cfg["cao"].get("quase") if cao else None)
+        chat = Chat(self.cfg["registo"]["gravacoes"], self.aberto, log) if cao else None
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
@@ -519,7 +547,7 @@ class Realizador(Observador):
             if cao:
                 guerra = not momentos.a_cacar  # a caca tambem pisca
                 cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, camara.ataques.juntos if guerra else 0, momentos.tarde,
-                        len(camara.ataques.novos) if guerra else 0, momentos.perdidas)
+                        len(camara.ataques.novos) if guerra else 0, momentos.perdidas, self.ver_chat(chat, momentos.relogio))
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 
@@ -766,6 +794,7 @@ class Realizador(Observador):
     def correr(self):
         lim = self.cfg["limites"]
         vazias = erros = nao_abriu = 0
+        self.ouvir_youtube()
         while True:
             try:
                 if self.no_ar and not self.obs.em_directo():

@@ -366,22 +366,35 @@ def _minutos(parte):
     return sum(int(x) * 60 ** i for i, x in enumerate(reversed(partes)))
 
 
-# O desenho do mangonel nos quadrados das unidades, em 9 x 9 tons de cinzento
+# Desenhos nos quadrados das unidades, em 9 x 9 tons de cinzento
 _MANGONEL = bytes.fromhex("440d000000001c1d0030915754480963400043485687846c53000055543e4b7866853b35473a26424c4167827a4570674f6c36684b654a73749163572508c0113d60645b1a0259a815bc64521b00002b8f")
+_TREB_ABERTA = bytes.fromhex("595c5f4761476a1e031d325b5053564828052b854b5b435a4a5b6d5a714c53426f583e5d2d494752486f6d3a031304272c465d59476f1202261052526a537a1307360f463368639d2b1e625e564b6b6ba8")
 _SEM_NUMERO = [n for n in range(81) if not (n // 9 >= 5 and n % 9 >= 4)]  # a quantidade tapa o canto
+_SEM_NUMEROS = [n for n in _SEM_NUMERO if n // 9 > 3 or n % 9 > 2]  # nem o outro, onde estao as que se estao a fazer
+
+
+def _unidades(img):
+    """[esquerda, direita]: os quadrados das unidades de cada jogador, no topo do CaptureAge."""
+    ex, ey = img.width / 2560, img.height / 1440
+    return [[img.crop((round(x * ex), round(y * ey), round((x + 45) * ex), round((y + 45) * ey))).convert("L").resize((9, 9), Image.BOX).tobytes()
+             for y in (80, 149) for x in range(inicio, inicio + 56 * 13, 56)] for inicio in (259, 1808)]
+
+
+def _ha(quadros, desenho, onde, limite):
+    return any(sum(abs(q[n] - desenho[n]) for n in onde) / len(onde) < limite for q in quadros)
 
 
 def mangoneis(img):
-    """[esquerda, direita]: se cada jogador tem mangoneis entre as unidades do topo do CaptureAge."""
-    ex, ey, tem = img.width / 2560, img.height / 1440, []
-    for inicio in (259, 1808):
-        achou = False
-        for y in (80, 149):
-            for x in range(inicio, inicio + 56 * 13, 56):
-                quadro = img.crop((round(x * ex), round(y * ey), round((x + 45) * ex), round((y + 45) * ey))).convert("L").resize((9, 9), Image.BOX).tobytes()
-                achou = achou or sum(abs(quadro[n] - _MANGONEL[n]) for n in _SEM_NUMERO) / len(_SEM_NUMERO) < 22
-        tem.append(achou)
-    return tem
+    """[esquerda, direita]: se cada jogador tem mangoneis."""
+    return [_ha(quadros, _MANGONEL, _SEM_NUMERO, 22) for quadros in _unidades(img)]
+
+
+def trebs_abertas(img):
+    """[esquerda, direita]: se cada jogador tem trebuchets a abrir ou abertos. Fechados, o CaptureAge mostra uma carroca.
+
+    Na live de 29/12 o desenho certo ficou sempre abaixo de 9 e tudo o resto acima de 20.
+    """
+    return [_ha(quadros, _TREB_ABERTA, _SEM_NUMEROS, 15) for quadros in _unidades(img)]
 
 
 BOTAO_ESTATISTICAS = .5735  # "Statistics", na fila de "Save recording" que `vitoria` encontra

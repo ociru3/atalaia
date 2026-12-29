@@ -9,6 +9,7 @@ from edificios import Edificios
 
 CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
 ATACADO, CONVERSAO = "castelo_atacado", "wololo"            # o CaptureAge escreve-os
+TREBS = "trebs_abertas"
 EDIFICIO, PERDAS, LUTA = "edificio_destruido", "muitas_baixas", "mangonel_luta"
 CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
@@ -72,6 +73,7 @@ class Momentos:
         self.valores = [None, None]        # (relogio, valor do exercito) da ultima vez que se leu
         self.perdidas = 0                  # tropas mortas pelo ultimo tiro de mangonel
         self.com_mangonel = [-99, -99]     # relogio da ultima vez que se viram mangoneis de cada jogador
+        self.trebs = [False, False]        # se cada jogador tinha trebs abertas na ultima leitura
         self.sozinhos = [None, None]       # aldeoes mortos sem ser pelo adversario, na ultima leitura
         self.ja_mortos = [None, None]      # os que ja se disseram
 
@@ -89,6 +91,8 @@ class Momentos:
         for lado, tem in enumerate(ecras.mangoneis(ecra)):
             if tem:
                 self.com_mangonel[lado] = relogio
+        antes, self.trebs = self.trebs, ecras.trebs_abertas(ecra)
+        achados += [TREBS] * any(agora_tem and not tinha for tinha, agora_tem in zip(antes, self.trebs))
         self.lidas = ecras.contas(ecra)
         self.contas = [lida or velha for lida, velha in zip(self.lidas, self.contas)]
         antes, lidas = self.baixas, ecras.baixas(ecra)

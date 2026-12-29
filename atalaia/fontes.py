@@ -233,6 +233,11 @@ class OBS:
         self._pedir("call_vendor_request", "obs-browser", "emit_event",
                     dict(event_name=EVENTO, event_data=dados))
 
+    def paginas(self):
+        """Os enderecos das fontes Browser do OBS. Podem ter codigos de acesso: nao os escrever em lado nenhum."""
+        nomes = [f["inputName"] for f in self._pedir("get_input_list").inputs if f["inputKind"] == "browser_source"]
+        return [self._pedir("get_input_settings", n).input_settings.get("url", "") for n in nomes]
+
     def imagem(self):
         r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", 2560, 1440, 95)
         return Image.open(io.BytesIO(base64.b64decode(r.image_data.split(",", 1)[1])))

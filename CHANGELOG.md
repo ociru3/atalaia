@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.16 (29/12/2026)
+
+O cão responde ao que se escreve.
+
+- Chat dos jogadores: glhf (ou "gl hf"), 7, 11, 30, 43, 105 e 106. Lê-se da gravação que o jogo vai escrevendo durante a partida, e o cão reage quando o relógio do CaptureAge lá chega, que é quando a mensagem aparece no ecrã.
+- 106 no chat do YouTube também põe o cão a cantar, através da caixa de chat do Restream que já está no OBS.
+- O 106 canta logo. Depois fica 10 minutos sem se repetir, venha de onde vier, mesmo que a partida mude.
+- Trebuchets a abrir ou abertos: o cão pensa numa frase, no mínimo de 90 em 90 segundos.
+
 ## 1.15 (29/12/2026)
 
 Revisão da arquitectura e de todos os ficheiros, medida nos registos e na gravação da live de 29/12.

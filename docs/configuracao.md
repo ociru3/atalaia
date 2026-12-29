@@ -20,6 +20,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
 | `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (a lista está em [arquitectura.md](arquitectura.md)) |
 | `cao.segundos_a_cantar` | Silêncio que o programa guarda depois do momento em que o cão canta. Só acontece uma vez por partida |
+| `cao.segundos_entre_106` | Quanto tempo o 106 fica sem se repetir depois de o cão cantar |
 | `cao.segundos_de_aviso` | Quanto tempo um aviso pode esperar pela vez dele antes de perder o sentido |
 | `cao.segundos_entre_repousos` | De quanto em quanto tempo se repete ao cão a cara de repouso, para o caso de a página recarregar |
 | `cao.quase` | Comida e ouro que o primeiro jogador tem de passar para o aviso de Castle e o de Imperial |

@@ -64,6 +64,7 @@ python testes/teste_restream.py
 python testes/teste_cla.py
 python testes/teste_apoio.py
 python testes/teste_cao.py
+python testes/teste_chat.py
 python testes/teste_momentos.py
 python testes/teste_fontes.py
 python testes/teste_assistente.py

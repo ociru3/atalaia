@@ -8,6 +8,8 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/camara.py` | O que os dois modos partilham: ler a janela do CaptureAge, decidir e mover a câmara, esperar e pausar |
 | `atalaia/assistente.py` | Só a câmara, para quem transmite à mão (`iniciar-current.bat`) |
 | `atalaia/cao.py` | Decide quando o cão da live reage ao jogo |
+| `atalaia/chat.py` | O que os jogadores escrevem, lido da gravação enquanto ela cresce |
+| `atalaia/chat_live.py` | Os 106 do chat do YouTube, pela ligação do Restream |
 | `atalaia/momentos.py` | Reconhece os grandes momentos da partida (ver a tabela em baixo) |
 | `atalaia/castelos.py` | Segue no minimapa os castelos em construção |
 | `atalaia/edificios.py` | Percebe no minimapa que um edifício foi destruído |
@@ -35,6 +37,9 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | Edifício destruído | O minimapa | Uma mancha da cor de um jogador, que não se mexia, piscou toda e desapareceu. Conta para os mesmos 2 gritos |
 | Castelo atacado | O aviso "Castle is under attack" do CaptureAge | Aparece mais um. O cão espera pelo menos 1 minuto até o repetir |
 | Conversão | O aviso "was converted by" do CaptureAge | Aparece mais um |
+| Trebuchets abertos | Os quadrados das unidades, no topo do CaptureAge | O desenho passa de carroça a trebuchet erguido. O cão espera pelo menos 90 segundos até o repetir |
+| Chat dos jogadores | O ficheiro da gravação, que o jogo escreve durante a partida | O relógio do CaptureAge chega à hora da mensagem. Os números só contam sozinhos na mensagem |
+| 106 no YouTube | A caixa de chat do Restream | Alguém escreve só 106. A mesma espera de 10 minutos serve para o jogo e para o YouTube |
 | É guerra | Os piscos do minimapa | Mais de 7 ao mesmo tempo, no mapa todo. O cão espera pelo menos 3 minutos até o repetir |
 | Aldeão morto pelo javali | A coluna ECO K/D dos dois jogadores | Nos primeiros 8 minutos morre um aldeão que o adversário não matou |
 | Castle ou Imperial em breve | A comida, o ouro e a idade no brasão de cada jogador, no topo | O primeiro jogador passa quase o preço da idade seguinte, e ninguém a clicou ainda. Uma vez por partida |
@@ -49,6 +54,8 @@ O tiro de mangonel é uma dedução: o CaptureAge não diz que unidade matou. Na
 Na gravação da live de 29/12 (36 partidas, 9 horas) conferiram-se os avisos escritos (147 de 149 imagens com um castelo atacado, 212 de 213 com uma conversão, nenhuma a mais), a idade de cada partida e o aldeão morto pelo javali (o único que houve). Os edifícios destruídos conferiram-se em 50 minutos dela.
 
 Uma relíquia é um ponto sempre branco no minimapa. Quando uma unidade lhe passa por cima parece um ataque a piscar, por isso os pontos que ficam brancos muitas leituras seguidas deixam de contar.
+
+A ligação ao chat do Restream é a que a caixa de chat dele usa, e não está documentada por eles. O código de acesso lê-se do OBS a cada arranque e nunca se escreve no registo. Se deixar de funcionar, só se perde o 106 do YouTube.
 
 ## Como a câmara decide
 
