@@ -158,21 +158,24 @@ def _relogio_ampliado(img, area):
     """O relogio de um ecra de 1920x1080: ampliadas, as letras perdem brilho, e o limite certo depende do terreno."""
     x0, y0 = int(area[0] * 2560), int(area[1] * 1440)
     parte = _ampliar(img, x0, y0, x0 + 179, y0 + 46, Image.BILINEAR).filter(ImageFilter.UnsharpMask(1, 80, 0))
+    r, g, b = parte.split()
+    tons = ImageChops.darker(ImageChops.darker(r, g), b)
     for limite in (150, 130, 170, 110, 190):
-        lido = _ler_relogio(parte, limite, 40)
+        lido = _ler_relogio(parte, limite, 40, tons)
         if lido is not None:
             return lido
     return None
 
 
-def _ler_relogio(parte, claro, cinzento):
+def _ler_relogio(parte, claro, cinzento, tons=None):
     p = parte.load()
-    aceso = [[min(p[x, y]) > claro and max(p[x, y]) - min(p[x, y]) < cinzento and 14 <= y <= 32 for x in range(179)] for y in range(46)]
-    lido = _hora(aceso, 40, 140)
-    return _hora(aceso, 59, 119) if lido is None else lido  # sem o que esteja ao lado de "10:45"
+    aceso = [[min(p[x, y]) > claro and max(p[x, y]) - min(p[x, y]) < cinzento and 14 <= y <= (33 if tons else 32) for x in range(179)] for y in range(46)]
+    lido = _hora(aceso, 40, 140, tons)
+    return _hora(aceso, 59, 119, tons) if lido is None else lido  # sem o que esteja ao lado de "10:45"
 
 
-def _hora(aceso, inicio, fim):
+def _hora(aceso, inicio, fim, tons=None):
+    """`tons`: a mesma imagem em tons de cinzento, para ler um ecra pequeno, onde o preto e branco nao chega."""
     texto, meio = "", 0
     for a, b in _faixas([x for x in range(inicio, fim) if sum(linha[x] for linha in aceso) >= 2], 1):
         ys = [y for y in range(46) if any(aceso[y][a:b + 1])]
@@ -181,6 +184,14 @@ def _hora(aceso, inicio, fim):
             continue  # nao e texto do relogio: neve ou edificios claros
         if b - a <= 4:
             texto, meio = texto + ":", meio or a
+            continue
+        if tons:
+            # Num ecra pequeno a beira das letras e incerta: tenta com mais um pixel de cada lado
+            volta = [(a - e, c + f, b + 1 + g, d + 1 + h) for e in (0, 1) for f in (0, 1) for g in (0, 1) for h in (0, 1)]
+            lido = min(filter(None, (_tom_a_tom(tons.crop(v).resize((8, 12), Image.BOX).tobytes(), True) for v in volta)), default=None)
+            if not lido:
+                return None
+            texto += lido[1]
             continue
         largura, altura, bits = b - a + 1, d - c + 1, 0
         for j in range(12):
@@ -232,20 +243,30 @@ _TONS = {n: bytes(17 * int(c, 16) for c in h) for n, h in zip("0123456789", (
     "27cddb527dddddd7bdb33cdbcd9009dddd9019ddcdc43cdd5ddddbdd357759dd66531bdc44248dd75ddddd914dddc724"))}
 
 
-def _algarismos(parte, a, b):
+def _tom_a_tom(visto, ampliado=False):
+    """(erro, algarismo) do que mais se parece com `visto` (8 x 12 tons), ou None se ha duvida.
+
+    Num ecra de 1920x1080 as letras sao desenhadas com menos pixeis e mais cinzento: conta a forma, e nao o brilho.
+    """
+    if ampliado:
+        (erro, n), (outro, _) = sorted((1 - _parecidos(visto, certo), n) for n, certo in _TONS.items())[:2]
+        return (erro, n) if erro <= .4 and outro - erro >= .06 else None
+    (erro, n), (outro, _) = sorted((sum(abs(i - j) for i, j in zip(visto, certo)) / 96, n) for n, certo in _TONS.items())[:2]
+    return (erro, n) if erro <= 52 and outro - erro >= 8 else None
+
+
+def _algarismos(parte, a, b, ampliado=False):
     """(erro, texto) do que esta entre as colunas `a` e `b`; dois algarismos encostados separam-se onde ambos se leem melhor."""
     if b - a > 40:
         return None  # e terreno claro, nao um numero
     if b - a > 12:
-        cortes = [(_algarismos(parte, a, x - 1), _algarismos(parte, x, b)) for x in range(a + 6, min(a + 13, b - 4))]
+        cortes = [(_algarismos(parte, a, x - 1, ampliado), _algarismos(parte, x, b, ampliado)) for x in range(a + 6, min(a + 13, b - 4))]
         return min(((max(um[0], resto[0]), um[1] + resto[1]) for um, resto in cortes if um and resto), default=None)
     p, h = parte.load(), parte.height
     ys = [y for y in range(h) if max(p[x, y] for x in range(a, b + 1)) > 125]
     if not ys or not 15 <= ys[-1] - ys[0] + 1 <= 19 or not 6 <= b - a + 1 <= 12:
         return None
-    visto = parte.crop((a, ys[0], b + 1, ys[-1] + 1)).resize((8, 12), Image.BOX).tobytes()
-    (erro, n), (outro, _) = sorted((sum(abs(i - j) for i, j in zip(visto, certo)) / 96, n) for n, certo in _TONS.items())[:2]
-    return (erro, n) if erro <= 52 and outro - erro >= 8 else None
+    return _tom_a_tom(parte.crop((a, ys[0], b + 1, ys[-1] + 1)).resize((8, 12), Image.BOX).tobytes(), ampliado)
 
 
 def _ampliar(img, x0, y0, x1, y1, filtro=Image.LANCZOS):
@@ -282,7 +303,7 @@ def _numero(img, x0, y0, x1, y1, milhares=False, apagado=False):
         elif "." in texto[:-1] and [a, b] == colunas[-1]:
             return round(float(texto) * 1000) if texto.count(".") == 1 else None  # o ultimo sinal e o "k"
         else:
-            lido = _algarismos(parte, a, b)
+            lido = _algarismos(parte, a, b, img.width < 2560)
             if not lido:
                 return None
             texto += lido[1]
@@ -355,7 +376,7 @@ def recursos(img):
 
 def parados(img):
     """Segundos que o Town Center de cada jogador ja esteve parado: a coluna IDL TC da tabela em baixo. None se nao se leu."""
-    return [_minutos(_cinzento(img, 2350, y, 2446, y + 26)) for y in (1323, 1384)]  # a linha de cima e a do jogador da esquerda
+    return [_minutos(_cinzento(img, 2350, y, 2446, y + 26), img.width < 2560) for y in (1323, 1384)]  # a linha de cima e a do jogador da esquerda
 
 
 class Baixas(NamedTuple):
@@ -378,11 +399,11 @@ def baixas(img):
     return lidas
 
 
-def _minutos(parte):
+def _minutos(parte, ampliado=False):
     """Os segundos de um texto como "1:19" ou "1:02:33", claro sobre escuro, ou None."""
     p, texto = parte.load(), ""
     for a, b in _faixas([x for x in range(parte.width) if max(p[x, y] for y in range(parte.height)) > 125], 1):
-        lido = (0, ":") if b - a <= 4 else _algarismos(parte, a, b)
+        lido = (0, ":") if b - a <= 4 else _algarismos(parte, a, b, ampliado)
         if not lido:
             return None
         texto += lido[1]

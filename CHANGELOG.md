@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.18.1 (29/12/2026)
+
+- A 1920x1080 o CaptureAge desenha as letras com menos pixéis do que uma imagem reduzida deixava prever. Os algarismos passam a comparar-se pela forma, e não pelo brilho. A 2560x1440 nada muda.
+
 ## 1.18 (29/12/2026)
 
 - Funciona também com o ecrã a 1920x1080 e a escala do Windows a 100%. Os cliques já eram proporcionais ao ecrã; o relógio, os recursos e a tabela passam a ser ampliados com cuidado antes de se lerem. A 2560x1440 nada muda.
