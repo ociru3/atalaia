@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.18 (29/12/2026)
+
+- Funciona também com o ecrã a 1920x1080 e a escala do Windows a 100%. Os cliques já eram proporcionais ao ecrã; o relógio, os recursos e a tabela passam a ser ampliados com cuidado antes de se lerem. A 2560x1440 nada muda.
+- Avisa no arranque se o ecrã tiver outra medida.
+- Num PC novo, o painel do Restream tem de ser medido uma vez com `calibrar_painel.bat`.
+
 ## 1.17 (29/12/2026)
 
 - O rodapé corre desde o início sempre que o cartão de apoio volta ao ecrã. Se a fonte não existir no OBS, a live segue sem ele.

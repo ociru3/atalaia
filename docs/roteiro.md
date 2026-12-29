@@ -10,5 +10,5 @@ Melhorias registadas para depois da 1.0, por ordem de importância. Nenhuma est�
 
 - Partir `autostream.py` (mil linhas) em escolher, abrir, acompanhar e fechar. Não muda nada na live; facilita as versões seguintes
 - Título e descrição sem depender de cliques no OBS
-- Funcionar com outras resoluções de ecrã
+- Funcionar com ecrãs que não sejam 2560x1440 nem 1920x1080
 - Uma segunda fonte para a lista geral de partidas, para quando o aoe2recs.com estiver em baixo

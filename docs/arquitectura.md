@@ -72,6 +72,6 @@ Cada partida cria uma pasta em `registos/` com `jogo.json` (jogadores, mapa e no
 
 ## Limites conhecidos
 
-- As posições no ecrã foram medidas a 2560x1440. Uma actualização do jogo, do CaptureAge ou do Restream pode obrigar a acertá-las.
+- As posições no ecrã foram medidas a 2560x1440 e guardam-se em fracções da janela; a 1920x1080 os textos pequenos são ampliados antes de se lerem. Uma actualização do jogo, do CaptureAge ou do Restream pode obrigar a acertá-las.
 - O título e a descrição dependem de cliques no painel do Restream dentro do OBS.
 - As partidas do clã e dos favoritos vêm do aoe2companion.com; as restantes, só do aoe2recs.com. Aí o programa lê só a página, porque o site pede aos robôs que não usem a API.

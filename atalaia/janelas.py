@@ -239,6 +239,11 @@ def _area(titulo):
     return p.x, p.y, r.right, r.bottom
 
 
+def ecra():
+    """Largura e altura do ecra principal, em pixeis."""
+    return u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+
+
 def tamanho(titulo):
     return _area(titulo)[2:]
 

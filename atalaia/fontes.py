@@ -133,6 +133,8 @@ class Recs:
 
 
 class OBS:
+    medida = 2560, 1440  # tamanho das imagens do CaptureAge: o do ecra, para o OBS nao as esticar
+
     def __init__(self, cfg):
         self.cfg, self.c, self.silenciados = cfg, None, []
         self._ligar()
@@ -245,5 +247,5 @@ class OBS:
         return [self._pedir("get_input_settings", n).input_settings.get("url", "") for n in nomes]
 
     def imagem(self):
-        r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", 2560, 1440, 95)
+        r = self._pedir("get_source_screenshot", self.cfg["fonte_captureage"], "jpg", *self.medida, 95)
         return Image.open(io.BytesIO(base64.b64decode(r.image_data.split(",", 1)[1])))

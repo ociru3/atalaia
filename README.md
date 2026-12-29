@@ -18,7 +18,7 @@ Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de
 
 ## Requisitos
 
-- Windows com ecrã de 2560x1440
+- Windows com ecrã de 2560x1440 ou 1920x1080, com a escala a 100%
 - Python 3 e Google Chrome
 - Age of Empires II: DE (testado na versão Xbox) e CaptureAge
 - OBS Studio com o WebSocket ligado e o painel "Stream Information" do Restream

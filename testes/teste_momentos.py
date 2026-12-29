@@ -75,6 +75,7 @@ def topo(*valores):
 
 for par in [((0, 3), (1, 26)), ((9, 47), (15, 44)), ((38, 82), (100, 88)), ((67, 105), (24, 139))]:
     assert ecras.contas(topo(*par)) == list(par), (par, ecras.contas(topo(*par)))
+    assert ecras.contas(topo(*par).resize((1920, 1080), Image.LANCZOS)) == list(par), par
 errado = topo((9, 47), (15, 44))
 errado.paste((26, 26, 26), ecras._CONTAS[0][2])
 assert ecras.contas(errado) == [None, (15, 44)]
@@ -126,6 +127,7 @@ def tabela_kd(*jogadores):
 
 
 assert ecras.baixas(tabela_kd((157, 129, 3, 42, 1725), (129, 157, 42, 3, 980))) == [(129, 157, 42, 3, 1725), (157, 129, 3, 42, 980)]
+assert ecras.baixas(tabela_kd((157, 129, 3, 42, 1725), (129, 157, 42, 3, 980)).resize((1920, 1080), Image.LANCZOS)) == [(129, 157, 42, 3, 1725), (157, 129, 3, 42, 980)]
 assert ecras.baixas(tabela_kd((0, 1, 0, 1, 80), (0, 0, 0, 0, 80))) == [(1, 0, 1, 0, 80), (0, 0, 0, 0, 80)]
 assert ecras.baixas(tabela_kd((3, 2, 0, 9, 80), (0, 0, 0, 0, 80)))[0] is None  # mais aldeoes mortos do que mortes
 assert ecras.baixas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]

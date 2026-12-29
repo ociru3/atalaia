@@ -448,7 +448,8 @@ def com_relogio(texto):
 
 for texto, segundos in (("3:46", 226), ("7:59", 479), ("12:08", 728)):
     assert ecras.relogio(com_relogio(texto)) == segundos, texto
-assert ecras.relogio(Image.new("RGB", (2560, 1440), AREIA)) is None
+    assert ecras.relogio(com_relogio(texto).resize((1920, 1080), Image.LANCZOS)) == segundos, texto
+assert ecras.relogio(Image.new("RGB", (2560, 1440), AREIA)) is ecras.relogio(Image.new("RGB", (1920, 1080), AREIA)) is None
 
 # um jogo que nao abre: tenta os outros primeiro e nao fica preso nele
 m = Mundo(lambda t: [PT, ELO] if t < 2500 else [], abre=("elo",)).correr()

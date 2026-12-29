@@ -990,6 +990,11 @@ def main():
         if not recs.esperar_sessao(9):
             pedir_sessao(recs)
         obs = fontes.OBS(cfg["obs"])
+        largura, altura = janelas.ecra()
+        if (largura, altura) == (1920, 1080):
+            obs.medida = largura, altura
+        elif (largura, altura) != (2560, 1440):
+            log(f"O ecra esta a {largura}x{altura}: so foi preparado para 2560x1440 e 1920x1080, e pode falhar cliques.")
         if modo == "ensaio" and obs.em_directo():
             sys.exit("O OBS esta em directo. Faca o ensaio com a live desligada.")
         em_directo = obs.em_directo()

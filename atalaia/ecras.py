@@ -2,7 +2,7 @@
 
 from typing import NamedTuple, Optional
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 # ecra: (pontos que tem de ser vermelhos, pontos que nao podem ser, o que fazer para sair)
 CONFIRMAR = "confirmar saida"
@@ -145,12 +145,29 @@ _ALGARISMOS = {n: int(h, 16) for n, h in zip("0123456789", (
 def relogio(img, area=(.465, .108, .535, .14)):
     """Segundos no relogio do jogo ("10:45"), ou None se nao se conseguiu ler."""
     w, h = img.size
+    if w < 2560:
+        return _relogio_ampliado(img, area)
     parte = img.crop((int(area[0] * w), int(area[1] * h), int(area[2] * w), int(area[3] * h))).convert("RGB")
     if parte.size != (179, 46):
         parte = parte.resize((179, 46))
     # O contorno preto das letras separa-as do terreno: neve ou edificios claros so contam nas linhas do texto.
+    return _ler_relogio(parte, 200, 22)
+
+
+def _relogio_ampliado(img, area):
+    """O relogio de um ecra de 1920x1080: ampliadas, as letras perdem brilho, e o limite certo depende do terreno."""
+    x0, y0 = int(area[0] * 2560), int(area[1] * 1440)
+    parte = _ampliar(img, x0, y0, x0 + 179, y0 + 46, Image.BILINEAR).filter(ImageFilter.UnsharpMask(1, 80, 0))
+    for limite in (150, 130, 170, 110, 190):
+        lido = _ler_relogio(parte, limite, 40)
+        if lido is not None:
+            return lido
+    return None
+
+
+def _ler_relogio(parte, claro, cinzento):
     p = parte.load()
-    aceso = [[min(p[x, y]) > 200 and max(p[x, y]) - min(p[x, y]) < 22 and 14 <= y <= 32 for x in range(179)] for y in range(46)]
+    aceso = [[min(p[x, y]) > claro and max(p[x, y]) - min(p[x, y]) < cinzento and 14 <= y <= 32 for x in range(179)] for y in range(46)]
     lido = _hora(aceso, 40, 140)
     return _hora(aceso, 59, 119) if lido is None else lido  # sem o que esteja ao lado de "10:45"
 
@@ -231,8 +248,17 @@ def _algarismos(parte, a, b):
     return (erro, n) if erro <= 52 and outro - erro >= 8 else None
 
 
+def _ampliar(img, x0, y0, x1, y1, filtro=Image.LANCZOS):
+    """Um rectangulo de um ecra mais pequeno, com o tamanho que teria a 2560x1440. Corta em fraccoes de pixel, para nada fugir do sitio."""
+    ex, ey = img.width / 2560, img.height / 1440
+    img = img if img.mode in ("RGB", "L") else img.convert("RGB")
+    return img.resize((x1 - x0, y1 - y0), filtro, box=(x0 * ex, y0 * ey, x1 * ex, y1 * ey))
+
+
 def _cinzento(img, x0, y0, x1, y1):
     """Um rectangulo em tons de cinzento, do tamanho que tem numa janela de 2560x1440."""
+    if img.width < 2560:
+        return _ampliar(img, x0, y0, x1, y1).convert("L")
     ex, ey = img.width / 2560, img.height / 1440
     parte = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("L")
     return parte if parte.size == (x1 - x0, y1 - y0) else parte.resize((x1 - x0, y1 - y0))
