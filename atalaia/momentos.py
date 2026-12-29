@@ -9,6 +9,7 @@ CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
 CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
 PRIMEIRO, PARADO = "primeiro_ataque", "tc_parado"
+TC_PARADO = 120  # segundos, ao todo, com o Town Center parado
 PAUSA, PARADO_HA = "pausa", 8  # segundos reais com o relogio do jogo parado
 JA_IA_A_MEIO = 600   # segundos de jogo; a quem chega depois disto ja lhe escapou o primeiro ataque
 SO_CACA = 900        # segundos de jogo; daqui em diante um pisco e guerra, mesmo que nao se visse o primeiro ataque
@@ -19,33 +20,6 @@ SALTO_MAXIMO = 8     # segundos de jogo entre leituras: mais do que isso e o Cap
 MORTOS_DE_UMA_VEZ = 6
 FIM_DO_JAVALI = 480  # segundos de jogo; depois disso quem mata aldeoes e o adversario
 CONFIRMAR_ALDEAO = 10  # segundos de jogo: um aldeao que se esconde no Town Center volta antes
-
-
-class TownCenter:
-    """O Town Center de um jogador, antes da Castle Age: ha quanto tempo nao sai de la um aldeao.
-
-    Tambem investiga. A passagem de idade ve-se no brasao; para o resto (Loom, Wheelbarrow) da-se o desconto do tempo que demoram.
-    """
-    PARADO = 120                 # segundos de jogo
-    DESCONTO = {1: 25, 2: 75}    # por idade
-    SEM_VER = 20                 # com um buraco maior do que isto nas leituras, recomeca a contar
-
-    def __init__(self):
-        self.desde = self.ultima = self.havia = None
-        self.idade, self.avisou = 0, False
-
-    def ver(self, relogio, aldeoes, idade):
-        """True uma vez por partida, quando passa dois minutos sem fazer nada. `idade`: a do brasao, ver `ecras.recursos`."""
-        if self.ultima is None or relogio - self.ultima > self.SEM_VER:
-            self.desde = None
-        nasceu = self.havia is not None and aldeoes > self.havia
-        self.ultima, self.havia, self.idade = relogio, aldeoes, idade or self.idade
-        if nasceu or self.idade % 1:  # a passar de idade: ocupado ate la chegar
-            self.desde = relogio
-        if self.avisou or self.desde is None or self.idade not in self.DESCONTO:
-            return False
-        self.avisou = relogio - self.desde >= self.PARADO + self.DESCONTO[self.idade]
-        return self.avisou
 
 
 class Pausa:
@@ -79,7 +53,9 @@ class Momentos:
         self.idade = self.vista = 0        # a maior que ja se viu a qualquer dos dois; conta a segunda leitura
         self.tinha = [None, None]          # (comida, ouro) na ultima leitura boa de cada jogador
         self.tarde = set()                 # avisos que ja nao fazem sentido: alguem clicou ou la chegou
-        self.town_centers = [TownCenter(), TownCenter()]
+        self.parados = [None, None]        # segundos de Town Center parado de cada jogador, nesta leitura
+        self.estavam = [None, None]        # a ultima leitura boa desses segundos
+        self.despedidos = set()            # os jogadores de quem ja se disse
         self.comecou = None                # relogio da primeira leitura
         self.recursos = []                 # [(comida, ouro, idade)] nesta leitura
         self.castelos = Castelos()
@@ -94,7 +70,7 @@ class Momentos:
 
     def ver(self, ecra, mapa, px, cores, relogio, agora, piscos=()):
         """`mapa`: o minimapa em tamanho real; `piscos`: [(x, y, pixeis)] em fraccoes dele. Sem relogio, ou com ele parado, nada se conclui."""
-        self.lidas, self.recursos = [None, None], []
+        self.lidas, self.recursos, self.parados = [None, None], [], [None, None]
         if self.pausa.ver(relogio, agora):
             self.tarde.discard(PAUSA)
             return [PAUSA]
@@ -148,7 +124,7 @@ class Momentos:
         Entre os 700 de comida e o clique podem passar so 7 segundos de jogo, por isso nao se espera por outra
         leitura: basta que a anterior ja andasse perto, senao e um algarismo mal lido.
         """
-        self.recursos = ecras.recursos(ecra)
+        self.recursos, self.parados = ecras.recursos(ecra), ecras.parados(ecra)
         maior = max(idade or 0 for _, _, idade in self.recursos)
         if maior == self.vista:
             self.idade = max(self.idade, int(maior))
@@ -159,7 +135,11 @@ class Momentos:
             self.tarde.add(IMPERIAL)
         novos = []
         for lado, (comida, ouro, idade) in enumerate(self.recursos):
-            if self.lidas[lado] and self.idade < 3 and self.town_centers[lado].ver(self.relogio, self.lidas[lado][1], idade):
+            tempo = self.parados[lado]
+            antes, self.estavam[lado] = self.estavam[lado], self.estavam[lado] if tempo is None else tempo
+            # Duas leituras seguidas a concordar: um algarismo mal lido nao chega. 2.5 ainda e antes da Castle Age.
+            if lado not in self.despedidos and idade and idade < 3 and None not in (antes, tempo) and antes > TC_PARADO and 0 <= tempo - antes <= 20:
+                self.despedidos.add(lado)
                 novos.append(PARADO)
             if None in (comida, ouro):
                 continue

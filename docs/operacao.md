@@ -23,6 +23,8 @@ Para retomar uma live que ficou no ar, corra `iniciar.bat` outra vez e responda 
 3. Espera que o público veja a cena de fim: o atraso do OBS mais 30 segundos. Se a ligação cair, a contagem recomeça.
 4. Pára a live.
 
+Isto acontece quando faltam jogos. Para fechar a live quando quiser, faça duplo clique em `terminar.bat` ou carregue em **Ctrl+Alt+T** em qualquer janela, e não mexa no rato até aparecer "Live terminada." O programa pode demorar uns segundos a responder. Se o programa já estiver fechado e a live ainda no ar, `terminar.bat` faz o fecho sozinho; Ctrl+Alt+T só funciona com o programa a correr.
+
 Fechar a janela, Ctrl+C ou criar o ficheiro `parar.txt` param só o programa. A live continua no OBS.
 
 ## Transmitir à mão, com o assistente

@@ -132,7 +132,7 @@ def main():
     cfg = ler_config()
     PARAR.unlink(missing_ok=True)
     janelas.manter_acordado()
-    janelas.vigiar_pausa()
+    janelas.vigiar_teclas()
     janelas.vigiar_utilizador()
     print("Clica no CaptureAge para eu comecar. So mexo na camara do CaptureAge, e so com ele a frente. Mexe no rato e a camara e tua.")
     print("Ctrl+Alt+P pausa e retoma. Fecha esta janela para acabar; a tua live nao e afectada.")

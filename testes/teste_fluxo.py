@@ -19,6 +19,7 @@ import nome_live
 import registo
 
 registo.PASTA = Path(tempfile.mkdtemp())
+camara.TERMINAR = autostream.TERMINAR = registo.PASTA / "terminar.txt"
 registo.Registo.__init__.__defaults__ = (registo.PASTA,) + registo.Registo.__init__.__defaults__[1:]
 
 P = ["pt", "br"]
@@ -656,6 +657,65 @@ m = Mundo(lambda t: [PT, ELO])
 m.ecra, m.preso = ecras.OUTRO, True
 m.correr()
 assert m.abertos == [] and CENA not in m.accoes and m.accoes[-1] == "PARAR" and any("menu principal" in l for l in m.log), m.log
+
+# terminar.bat ou Ctrl+Alt+T: fecha a live com cena, descricao e so depois para; a meio de um jogo, sem jogos ou em pausa
+def pedir(m, quando, vezes=(0,)):
+    """Faz o pedido aos `quando` segundos, e outra vez `vezes` segundos depois."""
+    faltam, dormir = [quando + v for v in vezes], m.dormir
+    def espera(s):
+        dormir(s)
+        if faltam and m.t >= faltam[0]:
+            faltam.pop(0)
+            camara.TERMINAR.write_text("")
+    m.dormir = espera
+    return m
+for plano, pausado, vezes in ((lambda t: [PT], False, (0, 5)), (lambda t: [PT] if t < 10 else [], False, (0,)), (lambda t: [PT], True, (0,))):
+    m = pedir(Mundo(plano, duracao=900 if plano(99) else 60), 300, vezes)
+    if pausado:
+        m.uso, m.pausado = 1e9, lambda m=m: m.t > 200
+    horas = {}
+    m.cena = lambda n, m=m, h=horas: (h.setdefault(n, m.t), Mundo.cena(m, n))
+    m.correr()
+    assert m.accoes[-3:] == FIM and m.abertos == ["pt"] and horas["Stream Ended"] - 300 < 5, (m.accoes, horas, m.log[-6:])
+    assert "Greed vs X" in m.texto and not m.pausado() and m.log[-1] == "Live terminada.", m.log[-6:]
+    camara.TERMINAR.unlink(missing_ok=True)
+# antes de a live comecar, ou num ensaio: nada se inicia, nada se publica
+m = pedir(Mundo(lambda t: []), 30).correr()
+assert not {"INICIAR", "DESCRICAO", "PARAR"} & set(m.accoes), m.accoes
+m = pedir(Mundo(lambda t: [PT]), 300).correr(ensaio=True)
+assert m.accoes[-2:] == ["Stream Ended", "PREENCHER"], m.accoes
+
+# terminar.bat com o programa a correr: so deixa o pedido; sem ele, fecha a live a partir dos registos
+class Outro:
+    def __init__(self, m): self.m, self.passos = m, []
+    def OBS(self, cfg): return self.m
+def por_fora(sozinho, vivo, responde=True):
+    m, tempo = Mundo(lambda t: []), autostream.time.sleep
+    m.vivo, m.jan.unico, passos = vivo, lambda: sozinho, []
+    m.silenciar, m.repor_som = lambda: passos.append("mudo"), lambda: passos.append("som")
+    def dormir(s):
+        m.t += s
+        if not sozinho and responde and m.t > 3:
+            camara.TERMINAR.unlink(missing_ok=True)
+    painel, realizador, em_curso = autostream.restream.Painel, autostream.Realizador, registo.desde
+    autostream.time.sleep, autostream.restream.Painel = dormir, lambda *a, **k: m
+    autostream.Realizador = lambda *a, **k: realizador(*a, dormir=dormir, agora=lambda: m.t, **k)
+    registo.desde = lambda *a: [(autostream.time.time(), "x", PT, True)]
+    autostream.log = camara.log = m.log.append
+    try:
+        cfg = autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))
+        autostream.terminar_por_fora(cfg, m.jan, Outro(m))
+    finally:
+        autostream.time.sleep, autostream.restream.Painel, autostream.Realizador, registo.desde = tempo, painel, realizador, em_curso
+    assert not camara.TERMINAR.exists()
+    return m, passos
+m, passos = por_fora(True, True)
+assert m.accoes == FIM and "Greed vs X" in m.texto and passos == ["mudo", "som"] and m.log[-1] == "Live terminada.", (m.accoes, m.log)
+m, passos = por_fora(True, False)
+assert m.accoes == passos == [] and m.log == ["Nao ha nenhuma live no ar."], m.log
+for responde in (True, False):
+    m, passos = por_fora(False, True, responde)
+    assert m.accoes == passos == [] and (m.t < 6 if responde else m.t == 90), m.t
 
 # ensaio: nunca inicia nem para a live
 m = Mundo(lambda t: [PT] if t < 600 else []).correr(ensaio=True)

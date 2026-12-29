@@ -5,6 +5,7 @@ config.json
 autostream.log
 silenciados.json
 parar.txt
+terminar.txt
 registos/
 noite/
 copias/

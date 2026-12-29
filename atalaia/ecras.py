@@ -228,15 +228,19 @@ def _algarismos(parte, a, b):
     return (erro, n) if erro <= 52 and outro - erro >= 8 else None
 
 
+def _cinzento(img, x0, y0, x1, y1):
+    """Um rectangulo em tons de cinzento, do tamanho que tem numa janela de 2560x1440."""
+    ex, ey = img.width / 2560, img.height / 1440
+    parte = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("L")
+    return parte if parte.size == (x1 - x0, y1 - y0) else parte.resize((x1 - x0, y1 - y0))
+
+
 def _numero(img, x0, y0, x1, y1, milhares=False):
     """O numero claro sobre escuro num rectangulo (pixeis de uma janela de 2560x1440), ou None.
 
     `milhares`: aceita tambem "1234" e "2.7k", que e como o CaptureAge escreve os numeros grandes.
     """
-    ex, ey = img.width / 2560, img.height / 1440
-    parte = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("L")
-    if parte.size != (x1 - x0, y1 - y0):
-        parte = parte.resize((x1 - x0, y1 - y0))
+    parte = _cinzento(img, x0, y0, x1, y1)
     w, h = parte.size
     p, texto = parte.load(), ""
     colunas = _faixas([x for x in range(w) if max(p[x, y] for y in range(h)) > 125], 1)
@@ -311,6 +315,25 @@ def _parecidos(a, b):
 def recursos(img):
     """[(comida, ouro, idade)] do jogador da esquerda e do da direita; None em cada numero que nao se leu."""
     return [(_numero(img, *comida, True), _numero(img, *ouro, True), _idade(img, x0)) for comida, ouro, x0 in _RECURSOS]
+
+
+def parados(img):
+    """Segundos que o Town Center de cada jogador ja esteve parado: a coluna IDL TC da tabela em baixo. None se nao se leu."""
+    return [_minutos(_cinzento(img, 2350, y, 2446, y + 26)) for y in (1323, 1384)]  # a linha de cima e a do jogador da esquerda
+
+
+def _minutos(parte):
+    """Os segundos de um texto como "1:19" ou "1:02:33", claro sobre escuro, ou None."""
+    p, texto = parte.load(), ""
+    for a, b in _faixas([x for x in range(parte.width) if max(p[x, y] for y in range(parte.height)) > 125], 1):
+        lido = (0, ":") if b - a <= 4 else _algarismos(parte, a, b)
+        if not lido:
+            return None
+        texto += lido[1]
+    partes = texto.split(":")
+    if len(partes) not in (2, 3) or not partes[0] or any(len(x) != 2 or x > "59" for x in partes[1:]):
+        return None
+    return sum(int(x) * 60 ** i for i, x in enumerate(reversed(partes)))
 
 
 # O desenho do mangonel nos quadrados das unidades, em 9 x 9 tons de cinzento

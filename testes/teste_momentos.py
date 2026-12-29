@@ -82,7 +82,7 @@ def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
     """`leituras`: [(esquerda, direita)], cada um (tropas, aldeoes) ou None."""
     m, achados = Momentos(), []
     m.castelos.ver = lambda *a: 0
-    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: list(e)), mangoneis=staticmethod(lambda e: list(mangoneis)),
+    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: list(e)), mangoneis=staticmethod(lambda e: list(mangoneis)), parados=staticmethod(lambda e: [None, None]),
                                    recursos=staticmethod(lambda e: [(0, 0, None)] * 2)))
     for n, par in enumerate(leituras):
         achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
@@ -132,7 +132,7 @@ def avisos(leituras, inicio=700, passo=4, quase=None):
     """`leituras`: [(esquerda, direita)], cada um (comida, ouro, idade)."""
     m, achados = Momentos(quase), []
     m.castelos.ver = lambda *a: 0
-    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
                                        recursos=staticmethod(lambda e: list(e))))
     for n, par in enumerate(leituras):
         achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
@@ -160,35 +160,47 @@ m = Momentos()
 assert CASTLE not in m.tarde
 
 
-# --- Town Center parado
-def parado(aldeoes, idade=lambda t: 1, ate=700, passo=6, inicio=200, buraco=()):
-    """`aldeoes(t)` etc.: o que o topo mostra ao segundo `t` do jogo, para o jogador da direita."""
+# --- Town Center parado: a coluna IDL TC da tabela em baixo
+def tabela(*textos):
+    img = Image.new("RGB", (2560, 1440), (34, 34, 34))
+    for y, texto in zip((1327, 1388), textos):
+        x = 2440 - sum(6 if c == ":" else 11 for c in texto)
+        for c in texto:
+            if c == ":":
+                for dy in (5, 14):
+                    img.paste((221, 221, 221), (x + 1, y + dy, x + 4, y + dy + 3))
+                x += 6
+            else:
+                img.paste(Image.frombytes("L", (8, 12), ecras._TONS[c]).resize((10, 17)), (x, y))
+                x += 11
+    return img
+
+
+assert ecras.parados(tabela("0:03", "13:57")) == [3, 837] and ecras.parados(tabela("2:04", "1:02:33")) == [124, 3753]
+assert ecras.parados(tabela("4:78", "257")) == ecras.parados(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]
+assert ecras.parados(tabela("1:19", "0:15").resize((1920, 1080), Image.LANCZOS)) == [79, 15]
+
+
+def parado(tempo, idade=lambda t: 2, ate=700, passo=6, inicio=200):
+    """`tempo(t)`: o que a tabela mostra ao segundo `t` do jogo, para o jogador da direita."""
     m, achados = Momentos(), []
     m.castelos.ver = lambda *a: 0
     for t in range(inicio, ate, passo):
         momentos.ecras = type("E", (), dict(
-            contas=staticmethod(lambda e: [(1, t // 25), None if t in buraco else (1, aldeoes(t))]), mangoneis=staticmethod(lambda e: [False, False]),
-            recursos=staticmethod(lambda e: [(100, 100, idade(t)), (None, 100, idade(t))])))
+            contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [5, tempo(t)]),
+            recursos=staticmethod(lambda e: [(100, 100, 2), (None, 100, idade(t))])))
         achados += [(t, a) for a in m.ver(None, None, {}, {1, 2}, t, t) if a == PARADO]
     return achados
 
 
-sempre = lambda t: t // 25
-assert parado(sempre) == []
-f = parado(lambda t: min(t, 300) // 25)  # o ultimo nasce aos 300: 120 de folga e 25 de Loom
-assert len(f) == 1 and 445 <= f[0][0] <= 455, f
-assert parado(lambda t: min(t, 300) // 25 + max(0, t - 425) // 25) == []     # voltou a produzir a tempo
-# a passagem para Feudal ocupa-o 130 segundos, e as vezes mais o Loom
-feudal = dict(aldeoes=lambda t: min(t, 300) // 25 + max(0, t - 455) // 25, idade=lambda t: 1 if t < 325 else 1.5 if t < 455 else 2)
-assert parado(**feudal) == []
-f = parado(**{**feudal, "aldeoes": lambda t: min(t, 300) // 25}, ate=900)    # e depois de la chegar nao fez mais nada
-assert len(f) == 1 and 650 <= f[0][0] <= 662, f
-# a clicar Castle, ate ela chegar
-castle = dict(idade=lambda t: 2 if t < 400 else 2.5 if t < 560 else 3)
-assert parado(lambda t: min(t, 390) // 25, **castle, ate=900) == []
-assert parado(lambda t: min(t, 300) // 25, buraco=range(380, 420)) == []      # sem ver, nao conclui
-assert parado(lambda t: min(t, 300) // 25, idade=lambda t: None) == []
-assert parado(lambda t: 3, idade=lambda t: 1) == []                          # nunca se viu nascer nenhum: pode nem haver Town Center
+f = parado(lambda t: max(0, t - 300))  # para aos 300: passa dos 2 minutos aos 420, e confirma na leitura seguinte
+assert len(f) == 1 and 424 <= f[0][0] <= 434, f
+assert parado(lambda t: min(t - 200, 120)) == []                       # dois minutos certos ainda nao
+assert len(parado(lambda t: 130)) == 1                                 # quem abre o jogo a meio
+assert len(parado(lambda t: None if t % 4 else max(0, t - 300))) == 1  # leituras falhadas pelo meio
+assert parado(lambda t: 431 if t == 302 else 31) == []                 # um algarismo mal lido
+assert len(parado(lambda t: t - 200, idade=lambda t: 2.5)) == 1        # a caminho da Castle Age ainda e antes dela
+assert parado(lambda t: t - 200, idade=lambda t: 3) == parado(lambda t: t - 200, idade=lambda t: None) == []
 
 
 # --- primeiro ataque
@@ -198,7 +210,7 @@ def primeiro(px, inicio=300, vezes=3, piscos=((.5, .5, 4),)):
     return [a for n in range(vezes) for a in m.ver(None, None, px, {1, 2}, inicio + 6 * n, n, piscos) if a == PRIMEIRO]
 
 
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
                                    recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
 m = Momentos()
 assert not m.a_cacar                                                         # sem relogio nao se sabe
@@ -216,7 +228,7 @@ assert primeiro(dele | meu) == [PRIMEIRO]
 momentos.ecras.contas = staticmethod(lambda e: [None, None])
 assert primeiro(dele | meu, piscos=()) == primeiro(dele | meu, inicio=900) == []
 
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
                                    recursos=staticmethod(lambda e: list(e))))
 m = Momentos()
 m.castelos.ver = lambda *a: 0
@@ -225,7 +237,7 @@ for n, idade in enumerate((2, 3, 2, 3, None, 3, 3, None, 2)):  # so conta a segu
     m.ver([(9, 9, idade), (9, 9, 2)], None, {}, {1, 2}, 900 + n, n)
     vistas.append(m.idade)
 assert vistas == [0, 0, 0, 0, 0, 0, 3, 3, 3], vistas
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]),
+momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
                                    recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
 
 # sem relogio, ou com ele parado, nao conclui nada

@@ -13,6 +13,11 @@ import minimapa
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
+TERMINAR = RAIZ / "terminar.txt"  # criar este ficheiro fecha a live como se os jogos tivessem acabado
+
+
+class Terminar(BaseException):
+    """A pessoa pediu para fechar a live. Como o Ctrl+C, atravessa os `except Exception` do caminho."""
 
 
 def log(msg):
@@ -74,6 +79,8 @@ class Camara:
 class Observador:
     """Le o minimapa da janela do CaptureAge e clica nele. Espera e pausa como a pessoa mandar."""
 
+    aceita_terminar = False  # so quem trata da live a pode fechar
+
     def __init__(self, cfg, janelas, dormir=time.sleep, agora=time.monotonic):
         self.cfg, self.jan, self._dormir, self.agora = cfg, janelas, dormir, agora
         self.zona = cfg["minimapa"]  # onde esta o minimapa na janela do CaptureAge
@@ -81,19 +88,29 @@ class Observador:
 
     def dormir(self, segundos):
         """Espera; com o programa em pausa (Ctrl+Alt+P), so volta quando o retomarem."""
-        self._dormir(segundos)
-        if PARAR.exists():
-            PARAR.unlink()
-            raise KeyboardInterrupt
+        while segundos > 0:  # aos poucos, para um pedido nao ficar um minuto a espera
+            self._dormir(min(2, segundos))
+            segundos -= 2
+            self.ver_pedidos()
         self.a_cada_espera()
         if not self.jan.em_pausa():
             return
         log("Em pausa: o PC e seu. Ctrl+Alt+P para retomar.")
         while self.jan.em_pausa():
             self._dormir(1)
+            self.ver_pedidos()
             if self.jan.segundos_sem_uso() > self.cfg["segundos_sem_uso_para_sair_da_pausa"]:
                 self.jan.retomar()
         log("Retomado.")
+
+    def ver_pedidos(self):
+        if PARAR.exists():
+            PARAR.unlink()
+            raise KeyboardInterrupt
+        if self.aceita_terminar and TERMINAR.exists():
+            TERMINAR.unlink()
+            self.jan.retomar()
+            raise Terminar
 
     def a_cada_espera(self):
         """Para quem precisa de vigiar alguma coisa enquanto se espera."""

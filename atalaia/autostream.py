@@ -4,6 +4,7 @@
   python atalaia/autostream.py painel    gravar onde ficam os campos do Restream no OBS (so se for preciso)
   python atalaia/autostream.py listar    mostrar os jogos e qual seria escolhido
   python atalaia/autostream.py ensaio    correr tudo sem iniciar nem parar a live
+  python atalaia/autostream.py terminar  fechar a live: cena de fim, descricao e so depois parar
   python atalaia/autostream.py           correr a serio
 """
 import json
@@ -19,11 +20,11 @@ import minimapa
 import nome_live
 import registo
 import restream
-from camara import CONFIG, PARAR, RAIZ, Camara, Observador, ler_config, log
+from camara import CONFIG, PARAR, RAIZ, TERMINAR, Camara, Observador, Terminar, ler_config, log
 from cao import Cao
 from momentos import PAUSA, Momentos
 
-VERSAO = "1.12"
+VERSAO = "1.13"
 
 
 class LiveDesligada(Exception):
@@ -31,6 +32,8 @@ class LiveDesligada(Exception):
 
 
 class Realizador(Observador):
+    aceita_terminar = True
+
     def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None):
         super().__init__(cfg, janelas, dormir, agora)
         self.recs, self.obs, self.abrir, self.ensaio = recs, obs, abrir, ensaio
@@ -477,13 +480,14 @@ class Realizador(Observador):
 
             decisao = camara.passo(imagens, px, cores)
             grandes = self.ver_momentos(momentos, px, cores, timeline, notas, camara.ataques.novos) if cao else []
-            notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos)
+            notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos, momentos.parados)
             if cao:
                 cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, 0 if momentos.a_cacar else camara.ataques.juntos, momentos.tarde)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 
     def terminar(self):
+        self.aceita_terminar = False  # ja esta a fechar: outro pedido nao pode interromper o fecho
         try:
             self._terminar()
         finally:
@@ -714,6 +718,14 @@ class Realizador(Observador):
         except Exception as e:
             log(f"Nao consegui recuperar os jogos anteriores desta live: {e}")
 
+    def fechar_live(self):
+        """O fecho pedido pela pessoa. A live pode ter sido retomada e ainda nao haver jogo escolhido."""
+        try:
+            self.no_ar = not self.ensaio and self.obs.em_directo()
+        except Exception as e:
+            log(f"O OBS nao respondeu ({e}); tento fechar na mesma.")
+        self.terminar()
+
     def correr(self):
         lim = self.cfg["limites"]
         vazias = erros = nao_abriu = 0
@@ -763,6 +775,9 @@ class Realizador(Observador):
                 if lim["jogos_maximos"] and len(self.historico) >= lim["jogos_maximos"]:
                     log(f"Chegou ao maximo de {lim['jogos_maximos']} jogos.")
                     return self.terminar()
+            except Terminar:
+                log("Pediu para terminar: fecho a live.")
+                return self.fechar_live()
             except LiveDesligada:
                 registo.live_acabou()
                 log("Descricao, se a quiser colar:\n" + self.descricao())
@@ -797,6 +812,38 @@ def tem_internet():
         return False
 
 
+def pedir_para_terminar():
+    try:
+        TERMINAR.write_text("")
+    except OSError as e:
+        log(f"Nao consegui pedir para terminar: {e}")
+
+
+def terminar_por_fora(cfg, janelas, fontes):
+    """terminar.bat: pede ao programa que esta a correr que feche a live; sem nenhum a correr, fecha-a daqui."""
+    if not janelas.unico():
+        pedir_para_terminar()
+        print("Pedi ao programa para terminar a live. Nao mexa no rato ate a outra janela dizer 'Live terminada.'")
+        for _ in range(90):
+            time.sleep(1)
+            if not TERMINAR.exists():
+                return print("O programa recebeu o pedido e esta a fechar a live.")
+        TERMINAR.unlink(missing_ok=True)
+        return print("O programa nao respondeu. Se ja estava a fechar a live, espere; se e o iniciar-current, a live fecha-se no OBS.")
+    TERMINAR.unlink(missing_ok=True)
+    obs = fontes.OBS(cfg["obs"])
+    if not obs.em_directo():
+        return log("Nao ha nenhuma live no ar.")
+    painel = restream.Painel(cfg["restream"], janelas, time.sleep, log)
+    obs.silenciar()
+    try:
+        realizador = Realizador(cfg, None, obs, janelas, None, painel)
+        realizador.retomar_live()
+        realizador.fechar_live()
+    finally:
+        obs.repor_som()
+
+
 def do_cla(jogo):
     return any(j.get("cla") for j in jogo["jogadores"])
 
@@ -821,7 +868,7 @@ def main():
     sys.stdout.reconfigure(errors="replace")  # nomes em chines, etc.
     cfg = ler_config()
     modo = sys.argv[1] if len(sys.argv) > 1 else "live"
-    if modo not in ("entrar", "painel", "listar", "ensaio", "live"):
+    if modo not in ("entrar", "painel", "listar", "ensaio", "terminar", "live"):
         sys.exit(__doc__)
 
     if modo == "painel":
@@ -834,6 +881,8 @@ def main():
         CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
         print("Gravado.")
         return
+    if modo == "terminar":
+        return terminar_por_fora(cfg, janelas, fontes)
 
     cla = clas.Cla(cfg["cla"]) if cfg.get("cla", {}).get("nome") else None
     favoritos = clas.Favoritos(cfg["cla"], RAIZ / "favoritos.txt", log)
@@ -889,9 +938,10 @@ def main():
                 janelas.copiar(titulo)
                 input("O nome esta copiado: cole-o no painel Stream Information do OBS, carregue em Update e depois em Enter aqui. ")
         PARAR.unlink(missing_ok=True)
+        TERMINAR.unlink(missing_ok=True)
         janelas.manter_acordado()
-        janelas.vigiar_pausa()
-        print("Para usar o PC: Ctrl+Alt+P pausa e retoma.")
+        janelas.vigiar_teclas(pedir_para_terminar)
+        print("Para usar o PC: Ctrl+Alt+P pausa e retoma. Para fechar a live: Ctrl+Alt+T ou terminar.bat.")
         apoio = preparar_apoio(cfg["apoio"], obs)
         try:
             obs.silenciar()

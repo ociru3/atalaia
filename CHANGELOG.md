@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.13 (29/12/2026)
+
+- `terminar.bat`, ou Ctrl+Alt+T em qualquer janela, fecha a live a meio como se os jogos tivessem acabado: "Stream Ended", descrição com os jogos, e só depois pára. Também funciona em pausa, e com o programa já fechado e a live ainda no ar.
+- O tempo de Town Center parado lê-se na coluna IDL TC do CaptureAge, em vez de se calcular pelos aldeões. O cão avisa quando um jogador passa dos 2 minutos, ao todo, antes da Castle Age.
+
 ## 1.12 (29/12/2026)
 
 Correcções da auditoria à live desta noite.
