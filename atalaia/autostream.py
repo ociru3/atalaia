@@ -271,20 +271,26 @@ class Realizador(Observador):
     def mostrar_estatisticas(self, altura):
         """Percorre as estatisticas do CaptureAge antes do jogo seguinte. Se algo falhar, segue sem elas.
 
-        `altura` e a da fila de botoes do quadro "Game over". So carrega nos separadores depois de
+        `altura` e a da fila de botoes do quadro "Game over", que ainda pode crescer depois de aparecer: se o
+        clique falhar, volta a procura-la. So carrega nos separadores depois de
         os reconhecer no ecra: nunca clica as cegas.
         """
         fim, ca = self.cfg["fim_do_jogo"], self.jan.CAPTUREAGE
         nomes, segundos = fim.get("estatisticas", []), fim.get("segundos_por_estatistica", 5)
         if not nomes:
             return
-        if not self.mostrar_captureage() or not self.jan.clicar(ca, ecras.BOTAO_ESTATISTICAS, altura):
-            return log("Estatisticas nao mostradas: o CaptureAge nao esta a frente.")
-        aberto, separadores = self.agora(), None
-        while not separadores and self.agora() - aberto < 5:
-            self.dormir(1)
-            foto = self.jan.fotografar(ca) if self.jan.a_frente(ca) else None
-            separadores = foto and ecras.separadores(foto)
+        separadores = None
+        for _ in range(3):
+            if not self.mostrar_captureage() or not self.jan.clicar(ca, ecras.BOTAO_ESTATISTICAS, altura):
+                return log("Estatisticas nao mostradas: o CaptureAge nao esta a frente.")
+            aberto = self.agora()
+            while not separadores and self.agora() - aberto < 5:
+                self.dormir(1)
+                foto = self.jan.fotografar(ca) if self.jan.a_frente(ca) else None
+                separadores = foto and ecras.separadores(foto)
+            altura = None if separadores or not foto else ecras.vitoria(foto)
+            if not altura:
+                break  # abriu, ou o quadro ja la nao esta
         if not separadores and not foto:
             return log("Estatisticas nao mostradas: outra janela tapou o CaptureAge.")
         if not separadores:

@@ -130,7 +130,7 @@ class Momentos:
         if PRIMEIRO in self.avisados or self.comecou > JA_IA_A_MEIO:
             return False
         lidas = [c[1] for c in self.contas if c]
-        if lidas and max(lidas) < 2:
+        if lidas and max(lidas) < 3:
             return False  # um javali cacado com o batedor do adversario a ver
         for fx, fy, _ in piscos:
             x, y, perto = fx * MAPA[0], fy * MAPA[1], {}

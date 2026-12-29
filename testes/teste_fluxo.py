@@ -564,8 +564,8 @@ assert m.accoes[-1] == "PARAR" and len(m.abertos) == 8, (m.abertos, m.accoes)
 
 # o CaptureAge mostra o resultado: 5 s em cada ecra das estatisticas, volta ao mapa e passa ao jogo seguinte.
 # As estatisticas deixam ligada a barra de timeline, que se desliga antes do jogo seguinte.
-# `abre`: o botao Statistics funciona; `fecha`: quantos cliques em "Return to Map" se perdem
-for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):
+# `abre`: em que clique o botao Statistics funciona, ou 0 se nunca; `fecha`: quantos cliques em "Return to Map" se perdem
+for abre, perdidos in ((1, 0), (2, 1), (1, 4), (0, 0)):
     m = Mundo(lambda t: [PT, ELO] if t < 1500 else [], duracao=5000)
     imagem, clicar, visto, aberto, falhas, barra = m.imagem, m.clicar, [], [], [perdidos], []
     def com_resultado(*a, **k):
@@ -588,7 +588,7 @@ for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):
         elif n == "c" and x == ecras.BOTAO_ESTATISTICAS:
             assert .607 < y < .642
             visto.append(("Statistics", m.t))
-            if abre:
+            if abre == len(visto):
                 aberto.append(1)
                 barra.append(1)
         return clicar(n, x, y)
@@ -596,9 +596,9 @@ for abre, perdidos in ((True, 0), (True, 1), (True, 4), (False, 0)):
     m.correr()
     nomes = [n for n, _ in visto]
     assert m.abertos[:2] == ["pt", "elo"] and any("resultado" in l for l in m.log), (m.abertos, m.log)
-    assert nomes == (["Statistics", "APM", "Society", "Military"] + ["mapa"] * (perdidos + 1) if abre else ["Statistics"]), nomes
-    assert not barra and sum("timeline" in l for l in m.log) == abre, m.log
-    assert not aberto and any("nao apareceram" in l for l in m.log) is not abre
+    assert nomes == (["Statistics"] * abre + ["APM", "Society", "Military"] + ["mapa"] * (perdidos + 1) if abre else ["Statistics"] * 3), nomes
+    assert not barra and sum("timeline" in l for l in m.log) == bool(abre), m.log
+    assert not aberto and any("nao apareceram" in l for l in m.log) is not bool(abre)
     if abre:
         tempos = [t for _, t in visto[:5]]
         assert all(5 <= b - a < 6.5 for a, b in zip(tempos, tempos[1:])), tempos

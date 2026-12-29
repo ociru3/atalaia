@@ -209,9 +209,9 @@ for relogio, caca in ((300, True), (880, True), (900, False)):
 dele, meu = {(150, 74): 1, (151, 74): 1}, {(156, 76): 2, (156, 77): 2}
 assert primeiro(dele | meu) == [PRIMEIRO]                                    # uma vez so
 assert primeiro(dele) == primeiro(dele | {(190, 76): 2, (190, 77): 2}) == []  # a cacar
-momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (1, 11)])
+momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (2, 11)])
 assert primeiro(dele | meu) == []                                            # so ha batedores
-momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (2, 13)])
+momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (4, 13)])
 assert primeiro(dele | meu) == [PRIMEIRO]
 momentos.ecras.contas = staticmethod(lambda e: [None, None])
 assert primeiro(dele | meu, piscos=()) == primeiro(dele | meu, inicio=900) == []
