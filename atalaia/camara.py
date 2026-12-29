@@ -10,7 +10,7 @@ from PIL import Image
 
 import minimapa
 
-VERSAO = "1.22.2"
+VERSAO = "1.23"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -71,9 +71,13 @@ class Camara:
             self.modo = novo
         # Nao repete cliques quase no mesmo sitio, para a imagem nao tremer; confirma a cada 30 s.
         movida = None
-        junto = self.ultimo_clique and _junto(ponto, self.ultimo_clique) if ponto else False
+        junto = bool(ponto and self.ultimo_clique) and _junto(ponto, self.ultimo_clique, .02 if ataque else .04)
         # Depois de mostrar um combate, da tempo ao publico para o ver; de zonas calmas sai logo.
-        cedo = self.agora() - self.clicado < (self.cfg["segundos_minimos_no_combate"] if self.em_combate else 0)
+        # Acompanhar o mesmo combate, que se desloca, nao e sair dele: basta metade do tempo.
+        espera = self.cfg["segundos_minimos_no_combate"] if self.em_combate else 0
+        if ataque and self.ultimo_clique and _junto(ponto, self.ultimo_clique, .13):
+            espera *= .6
+        cedo = self.agora() - self.clicado < espera
         if ponto and not cedo and not (junto and self.agora() - self.clicado < 30):
             movida = self.mover(ponto)
             if movida:
@@ -85,6 +89,54 @@ class Camara:
         return novo, ponto, movida, self.ataques.novos, self.ataques.regioes, unidades
 
 
+class Mira:
+    """Confere se a camara fica onde se clicou, pelo rectangulo branco do minimapa, e corrige o que faltar.
+
+    No PC onde isto se mediu fica no sitio certo, ao pixel. Noutro ecra pode haver um desvio sempre igual: ao fim de
+    alguns cliques desconta-o.
+    """
+
+    MEDIDAS, MINIMO, MAXIMO = 5, .006, .05  # quantos cliques para concluir; desvios em fraccoes do minimapa
+
+    def __init__(self):
+        self.acerto, self.desvios = (0, 0), []
+        self.alvo, self.quando, self.conferida = None, 0, False
+
+    def apontar(self, ponto, agora):
+        """Onde clicar para a camara ficar em `ponto`."""
+        # Ao pe das beiras o CaptureAge nao deixa a camara sair do mapa: esses cliques nao servem de medida.
+        self.alvo, self.quando = ponto if abs(ponto[0] - .5) + abs(ponto[1] - .5) < .3 else None, agora
+        return ponto[0] + self.acerto[0], ponto[1] + self.acerto[1]
+
+    def ver(self, mapa, agora):
+        """`mapa()`: o minimapa sem o encolher. So olha uma vez por clique, depois de a camara la chegar."""
+        if not self.alvo or not 1 <= agora - self.quando < 10:
+            return
+        alvo, self.alvo = self.alvo, None
+        try:
+            centro = minimapa.moldura(mapa())
+        except Exception:
+            return
+        if not centro:
+            return
+        self.desvios.append((centro[0] - alvo[0], centro[1] - alvo[1]))
+        if len(self.desvios) < self.MEDIDAS:
+            return
+        meios, certos = [], []
+        for valores in zip(*self.desvios):
+            v = sorted(valores)
+            meios.append(v[len(v) // 2])
+            certos.append(v[-2] - v[1] < .01)  # os do meio concordam
+        self.desvios = []
+        novo = tuple(a - m if abs(m) > self.MINIMO and certo else a for a, m, certo in zip(self.acerto, meios, certos))
+        if novo != self.acerto and max(map(abs, novo)) <= self.MAXIMO:
+            self.acerto = novo
+            log(f"Mira da camara: ficava {meios[0]:+.3f}, {meios[1]:+.3f} ao lado do clique; corrigido.")
+        elif not self.conferida and all(certos) and max(map(abs, meios)) <= self.MINIMO:
+            log("Mira da camara conferida: fica onde se clica.")
+        self.conferida = True
+
+
 class Observador:
     """Le o minimapa da janela do CaptureAge e clica nele. Espera e pausa como a pessoa mandar."""
 
@@ -94,6 +146,7 @@ class Observador:
         self.cfg, self.jan, self._dormir, self.agora = cfg, janelas, dormir, agora
         self.zona = cfg["minimapa"]  # onde esta o minimapa na janela do CaptureAge
         self.ecra = None      # ultima imagem do CaptureAge
+        self.mira = Mira()
 
     def dormir(self, segundos):
         """Espera; com o programa em pausa (Ctrl+Alt+P), so volta quando o retomarem."""
@@ -158,6 +211,7 @@ class Observador:
         """Varias imagens seguidas do minimapa, para apanhar os piscos."""
         ler = self.leitor()
         imagens = [ler()]
+        self.mira.ver(self.mapa_inteiro, self.agora())
         for _ in range(self.cfg["ataques"]["imagens"] - 1):
             self.dormir(self.cfg["ataques"]["segundos_entre_imagens"])
             imagens.append(ler())
@@ -165,12 +219,12 @@ class Observador:
 
     def na_janela(self, ponto):
         """Um ponto do minimapa em fraccoes da janela do CaptureAge."""
-        m = self.zona
+        m, ponto = self.zona, self.mira.apontar(ponto, self.agora())
         return m["x0"] + ponto[0] * (m["x1"] - m["x0"]), m["y0"] + ponto[1] * (m["y1"] - m["y0"])
 
     def ir_para(self, ponto):
         return self.jan.clicar(self.jan.CAPTUREAGE, *self.na_janela(ponto))
 
 
-def _junto(a, b):
-    return abs(a[0] - b[0]) < 0.04 and abs(a[1] - b[1]) < 0.04
+def _junto(a, b, raio=.04):
+    return abs(a[0] - b[0]) < raio and abs(a[1] - b[1]) < raio

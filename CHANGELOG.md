@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.23 (29/12/2026)
+
+- A câmara acompanha melhor uma batalha que se desloca: aponta aos piscos mais recentes, em vez da média dos últimos 6 segundos, e volta a centrar-se a partir de metade do desvio que antes tolerava, ao fim de 3 segundos.
+- Depois de clicar, confere pelo rectângulo branco do minimapa se a câmara ficou no sítio. Se num computador ficar sempre ao lado pelo mesmo, desconta esse desvio e escreve-o no `autostream.log`.
+
 ## 1.22.2 (29/12/2026)
 
 - O quadro do resultado também se reconhece quando o CaptureAge guarda a gravação sozinho e o botão dourado "Save recording" passa a "Saved to Vault", cinzento. Era por isso que o fim do jogo demorava um minuto e as estatísticas não apareciam.

@@ -286,6 +286,7 @@ class Ataques:
     """
 
     PIXEIS = 3      # quantos ocupa uma unidade, em media: num exercito tapam-se umas as outras
+    MEIA_VIDA = 1.5
     EDIFICIO = 40   # segundos: o que esta parado ha mais tempo do que isto nao conta como unidade
 
     def __init__(self, troca=15, piscos_batalha=3, tolerancia=6, tropas_batalha=0, tropas_de_cada_lado=0):
@@ -337,14 +338,16 @@ class Ataques:
     def _regioes(self, tamanho, vivas, soltas=(), tropas=None):
         w, h = tamanho
         moveis = [(x / w, y / h) for (x, y), c in vivas.items() if any(a.get((x, y)) != c for a in self.anteriores)]
-        livres = [p for _, lista in self.vistos for p in lista]
+        livres = [(*p, quando) for quando, lista in self.vistos for p in lista]
         out, self.juntos = [], 0
         while livres:
             # o ponto com mais piscos a volta e o centro da regiao
             centro_ = max(livres, key=lambda p: sum(1 for q in livres if _perto(p, q)))
             grupo = [p for p in livres if _perto(centro_, p)]
             livres = [p for p in livres if p not in grupo]
-            meio = (sum(p[0] for p in grupo) / len(grupo), sum(p[1] for p in grupo) / len(grupo))
+            # A luta desloca-se: um pisco vale metade a cada segundo e meio, para a camara ficar onde ela esta agora.
+            pesos = [p[2] * .5 ** ((self.vistos[-1][0] - p[3]) / self.MEIA_VIDA) for p in grupo]
+            meio = tuple(sum(p[k] * peso for p, peso in zip(grupo, pesos)) / sum(pesos) for k in (0, 1))
             juntos = max(sum(1 for p in lista if _perto(centro_, p)) for _, lista in self.vistos)
             self.juntos = max(self.juntos, juntos)
             unidades = sum(1 for m in moveis if _perto(m, meio)) + sum(p[2] for p in grupo) / len(self.vistos)
@@ -447,6 +450,31 @@ class Economia:
         self.ponto, self.ate = novas[0], agora + self.paragem
         self.vistos.append(self.ponto)
         return self.ponto
+
+
+def moldura(img):
+    """O centro do rectangulo branco que mostra o que a camara ve, em fraccoes do minimapa, ou None se nao se ve inteiro."""
+    img = img.convert("RGB")
+    w, h = img.size
+    px, riscas = img.load(), []
+    branco = lambda p: min(p) > 150 and max(p) - min(p) < 45
+    for y in range(h):
+        x = 0
+        while x < w:
+            if branco(px[x, y]):
+                inicio = fim = x
+                while x < w and x - fim < 3:
+                    fim = x if branco(px[x, y]) else fim
+                    x += 1
+                if fim - inicio > .12 * w:
+                    riscas.append((y, inicio, fim))
+            x += 1
+    if len(riscas) < 2:
+        return None
+    (y0, a0, b0), (y1, a1, b1) = riscas[0], riscas[-1]
+    if y1 - y0 < .1 * h or abs(a0 - a1) > 5 or abs(b0 - b1) > 5:
+        return None  # um lado esta fora do mapa ou tapado
+    return (a0 + b0 + 1) / 2 / w, (y0 + y1 + 1) / 2 / h
 
 
 def _perto(a, b, raio=0.13):
