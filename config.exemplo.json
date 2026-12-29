@@ -64,7 +64,7 @@
     "segundos_ate_refresh": 10,
     "tentativas": 3,
     "segundos_depois_de_espectar": 45,
-    "segundos_depois_da_gravacao": 10
+    "segundos_depois_da_gravacao": 3
   },
   "intervalo_camara": 0.3,
   "ataques": {

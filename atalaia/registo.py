@@ -41,7 +41,7 @@ class Registo:
         self.maximo_imagens = cfg["registo"]["imagens_por_jogo"]
         try:
             self.pasta.mkdir(parents=True, exist_ok=True)
-            limpar(Path(pasta), cfg["registo"]["jogos_guardados"])
+            limpar(Path(pasta), cfg["registo"]["jogos_guardados"], self.inicio)
             dados = dict(inicio=time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(self.inicio)), endereco=endereco, jogo=jogo, config=cfg)
             (self.pasta / "jogo.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
         except OSError:
@@ -178,11 +178,17 @@ def gravacoes(padrao, desde):
     return [f for f in feitas if f[0] >= desde]
 
 
-def limpar(pasta, guardar):
-    """Apaga os registos mais antigos, so os que este programa criou."""
+def limpar(pasta, guardar, agora):
+    """Apaga os registos mais antigos, so os que este programa criou.
+
+    Os das ultimas 24 horas ficam sempre: uma live comprida passa dos `guardar`, e a descricao final de uma live
+    retomada sai deles.
+    """
     nossos = sorted(p for p in pasta.iterdir() if p.is_dir() and re.match(r"\d{4}-\d\d-\d\d_\d{6}_", p.name))
+    ontem = time.strftime("%Y-%m-%d_%H%M%S", time.localtime(agora - 24 * 3600))
     for p in nossos[:max(0, len(nossos) - guardar)]:
-        shutil.rmtree(p, ignore_errors=True)
+        if p.name < ontem:
+            shutil.rmtree(p, ignore_errors=True)
 
 
 def _curto(ponto, casas=3):

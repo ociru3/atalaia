@@ -20,11 +20,9 @@ import minimapa
 import nome_live
 import registo
 import restream
-from camara import CONFIG, PARAR, RAIZ, TERMINAR, Camara, Observador, Terminar, ler_config, log
+from camara import CONFIG, PARAR, RAIZ, TERMINAR, VERSAO, Camara, Observador, Terminar, ler_config, log
 from cao import Cao
 from momentos import MANGONEL, PAUSA, Momentos
-
-VERSAO = "1.14"
 
 
 class LiveDesligada(Exception):
@@ -44,6 +42,8 @@ class Realizador(Observador):
         self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
+        self.travado = -99    # quando se carregou em 2X
+        self.obs_mudo = False  # o OBS deixou de responder
         self.feitos = set()
         self.sem_partida = False  # o jogo respondeu que a partida ja nao existe
         self.falhas = {}      # endereco -> vezes que nao abriu
@@ -113,7 +113,39 @@ class Realizador(Observador):
         except Exception:
             return False
 
+    def ler_do_ecra(self, cores):
+        """Le do ecra se ele mostrar o mesmo que o OBS. Pelo OBS cada leitura demora tres vezes mais."""
+        antes, self.directo = self.directo, self.ecra_serve(cores)
+        if self.directo != antes:
+            log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
+
     # --- passos
+    def live_parou(self):
+        """O OBS diz que a live acabou. Se ele nao responder, o jogo continua: a live pode estar bem."""
+        try:
+            parou, mudo = not self.obs.em_directo(), False
+        except Exception as e:
+            parou, mudo = False, True
+            if not self.obs_mudo:
+                log(f"O OBS nao respondeu ({e}); continuo neste jogo.")
+        if self.obs_mudo and not mudo:
+            log("O OBS ja responde.")
+        self.obs_mudo = mudo
+        return parou
+
+    def travar(self):
+        """O CaptureAge abre um jogo ja a meio a correr a 9.5X desde o inicio: a 2X ve-se bem e ainda apanha o directo.
+
+        True se carregou em 2X. Com a barra de timeline, nesse sitio esta a barra.
+        """
+        if self.agora() - self.travado <= 5 or ecras.timeline(self.ecra) or not ecras.avanco_rapido(self.ecra):
+            return False
+        if not self.jan.clicar(self.jan.CAPTUREAGE, *ecras.VELOCIDADE_2X):
+            return False
+        self.travado = self.agora()
+        log("CaptureAge em avanco rapido: carreguei em 2X.")
+        return True
+
     def ecra_do_jogo(self):
         """Em que ecra esta o Age of Empires, ou None se nao se conseguiu ver."""
         estava = self.jan.a_frente(self.jan.JOGO)
@@ -264,6 +296,8 @@ class Realizador(Observador):
                 continue
             unidades = sum(1 for c in actual.values() if c != minimapa.DESCONHECIDO)
             novo = unidades >= 8 and minimapa.outro_jogo(antes, actual)
+            if novo and do_ecra:
+                self.travar()  # ja: cada segundo a 9.5X sao 13 do jogo que o publico nao ve
             # Duas leituras parecidas: uma so pode ser o CaptureAge ainda a desenhar.
             if novo and anterior and minimapa.parecido(anterior, actual):
                 self.mostrar_captureage()
@@ -279,7 +313,7 @@ class Realizador(Observador):
         os reconhecer no ecra: nunca clica as cegas.
         """
         fim, ca = self.cfg["fim_do_jogo"], self.jan.CAPTUREAGE
-        nomes, segundos = fim.get("estatisticas", []), fim.get("segundos_por_estatistica", 5)
+        nomes, segundos = fim["estatisticas"], fim["segundos_por_estatistica"]
         if not nomes:
             return
         separadores = None
@@ -406,11 +440,11 @@ class Realizador(Observador):
         fim = self.cfg["fim_do_jogo"]
         inicio = volta = controlo = mexeu = com_imagem = self.agora()
         na_lista, anterior, tentado = True, None, -99
-        travagens, travado, barras, barra = 0, -99, 0, -99
+        travagens, barras, barra, comparado = 0, 0, -99, inicio
         dark_age = [None, 0, False, None, inicio]
         self.mostrar_captureage()
-        self.directo = self.ecra_serve(cores)
-        log("Minimapa lido " + ("do ecra." if self.directo else "pelo OBS."))
+        self.directo = None  # escreve no registo como ficou
+        self.ler_do_ecra(cores)
         while self.agora() - inicio < fim["minutos_maximos"] * 60:
             if self.agora() - volta > 60:
                 mexeu = com_imagem = self.agora()  # esteve em pausa: o silencio nao e fim do jogo
@@ -418,7 +452,7 @@ class Realizador(Observador):
             self.vigiar_ligacao()
             if self.agora() - controlo > 60:
                 controlo = self.agora()
-                if self.no_ar and not self.obs.em_directo():
+                if self.no_ar and self.live_parou():
                     raise LiveDesligada
                 lista = None if do_cla(jogo) else self.recs.jogos(insistir=False)
                 if lista is not None:
@@ -427,6 +461,9 @@ class Realizador(Observador):
             if not self.jan.a_frente(self.jan.CAPTUREAGE) and self.agora() - tentado > 5:
                 tentado = self.agora()
                 self.mostrar_captureage()
+            if not self.directo and self.agora() - comparado > 20:
+                self.ler_do_ecra(cores)  # no primeiro segundo do jogo as duas imagens podem nao coincidir
+                comparado = self.agora()
             try:
                 imagens = self.rajada()
                 mapa = imagens[0]
@@ -458,13 +495,10 @@ class Realizador(Observador):
                 self.desligar_timeline(self.ecra)
                 self.dormir(2)
                 continue
-            # Num jogo ja a meio, o CaptureAge comeca do inicio a 9.5X: a 2X ve-se bem e ainda apanha o directo.
-            if not timeline and travagens < 3 and self.agora() - travado > 5 and ecras.avanco_rapido(self.ecra):
-                if self.jan.clicar(self.jan.CAPTUREAGE, *ecras.VELOCIDADE_2X):
-                    travagens, travado = travagens + 1, self.agora()
-                    log("CaptureAge em avanco rapido: carreguei em 2X.")
-                    if travagens == 3:
-                        log("O avanco rapido nao parou com os cliques anteriores; nao volto a tentar neste jogo.")
+            if travagens < 3 and self.travar():
+                travagens += 1
+                if travagens == 3:
+                    log("O avanco rapido nao parou com os cliques anteriores; nao volto a tentar neste jogo.")
 
             # O que se ve vem atrasado em relacao a lista: o jogo so acaba quando nada mexe.
             px = minimapa.pixeis(mapa, cores)
@@ -570,7 +604,7 @@ class Realizador(Observador):
     def quase_a_abrir(self, jogo):
         """Ainda nao se esperou demasiado por este jogo."""
         desde = self.a_abrir.setdefault(jogo["id"], self.agora())
-        return self.agora() - desde < self.cfg["limites"].get("segundos_por_prioritario", 180)
+        return self.agora() - desde < self.cfg["limites"]["segundos_por_prioritario"]
 
     def proximo(self):
         """(estado, jogo, endereco); estado: 'jogo', 'vazio', 'espera' ou 'erro'.
@@ -939,7 +973,10 @@ def main():
             log(f"Nome da live: {titulo}")
             if not painel.actualizar(titulo, cfg["restream"]["descricao_base"]):
                 janelas.copiar(titulo)
-                input("O nome esta copiado: cole-o no painel Stream Information do OBS, carregue em Update e depois em Enter aqui. ")
+                print("O nome esta copiado: cole-o no painel Stream Information do OBS, carregue em Update e depois em Enter aqui.")
+                print("Sem resposta, a live comeca daqui a 3 minutos com o nome que la estiver.")
+                if not janelas.esperar_enter(180):
+                    log("Ninguem respondeu: comeco a live com o nome anterior. O novo entra com a descricao, no fim.")
         PARAR.unlink(missing_ok=True)
         TERMINAR.unlink(missing_ok=True)
         janelas.manter_acordado()

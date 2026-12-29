@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## 1.15 (29/12/2026)
+
+Revisão da arquitectura e de todos os ficheiros, medida nos registos e na gravação da live de 29/12.
+
+- O início das partidas já se vê: o CaptureAge abre-as a 9.5X e o programa só carregava em 2X uns 6 segundos depois de o trazer para a frente, com o relógio já nos 3 minutos e meio. Agora carrega assim que o jogo aparece, e vai para o CaptureAge 7 segundos mais cedo.
+- Uma partida seguia com a câmara três vezes mais lenta (uma leitura em 6 segundos, em vez de 2) se a primeira comparação do ecrã com o OBS falhasse. Volta a comparar de 20 em 20 segundos.
+- Se o OBS não responder a meio de uma partida, o programa continua nela. Antes largava-a e passava a outra.
+- Os registos das últimas 24 horas nunca se apagam. Numa live com mais de 40 partidas perdiam-se as primeiras, e com elas a lista final se a live fosse retomada.
+- A página inicial do CaptureAge podia confundir-se com a barra de timeline e fazer o programa clicar em vão durante uns 10 segundos.
+- A procura de castelos em obra gasta um quarto do tempo: 0,06 s por leitura em vez de 0,23 s.
+- Se o painel do Restream falhar no arranque e ninguém responder em 3 minutos, a live começa com o nome anterior.
+- O registo `autostream.log` tem a data em cada linha. Uma opção nova que falte no `config.json` vem do exemplo. Os `.bat` avisam quando falta instalar.
+
 ## 1.14 (29/12/2026)
 
 O cão fala na altura certa.

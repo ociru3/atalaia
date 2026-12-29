@@ -1,5 +1,6 @@
 """Janelas, rato e area de transferencia no Windows."""
 import ctypes
+import msvcrt
 import subprocess
 import threading
 import time
@@ -306,6 +307,17 @@ def clicar_e_voltar(titulo, fx, fy):
         u.SetCursorPos(*antes)
         _onde = antes
         return True
+
+
+def esperar_enter(segundos):
+    """True quando se carrega em Enter na janela preta; False se ninguem o fizer nesse tempo."""
+    limite = time.monotonic() + segundos
+    while time.monotonic() < limite:
+        while msvcrt.kbhit():
+            if msvcrt.getwch() == "\r":
+                return True
+        time.sleep(.1)
+    return False
 
 
 def tecla(codigo):

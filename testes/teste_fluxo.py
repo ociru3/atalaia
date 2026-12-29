@@ -122,6 +122,10 @@ def timeline(img):
 
 
 assert ecras.timeline(timeline(Image.new("RGB", (2560, 1440), AREIA))) and not ecras.timeline(Image.new("RGB", (2560, 1440), AREIA))
+# a pagina inicial do CaptureAge tem um padrao preto onde estaria a barra: um clique ai nao era em nenhum botao dele
+casa = Image.new("RGB", (2560, 1440), (17, 17, 17))
+ImageDraw.Draw(casa).rectangle([200, 120, 2345, 1318], fill=(60, 60, 60))
+assert not ecras.timeline(casa)
 
 
 def onde(x, y):
@@ -455,6 +459,31 @@ assert m.accoes.count("INICIAR") == 1 and "DESCRICAO" not in m.accoes and "Strea
 m = Mundo(lambda t: [PT, ELO] if t < 900 else [], duracao=5000, erro_obs=lambda t: 400 < t < 600).correr()
 assert m.abertos == ["pt", "elo"], m.abertos
 
+# o OBS deixa de responder a meio de um jogo: nao se larga o jogo por isso
+m = Mundo(lambda t: [PT, ELO] if t < 2000 else [], duracao=1000)
+def sem_resposta():
+    if 400 < m.t < 600:
+        raise RuntimeError("OBS fechado")
+    return Mundo.em_directo(m)
+m.em_directo = sem_resposta
+m.correr()
+assert m.abertos == ["pt", "elo"] and not any("Erro (" in l for l in m.log), m.log
+assert sum("O OBS nao respondeu" in l for l in m.log) == sum("ja responde" in l for l in m.log) == 1, m.log
+
+# a primeira comparacao do ecra com o OBS falha: volta a tentar, em vez de ler o jogo todo pelo OBS
+m = Mundo(lambda t: [PT] if t < 900 else [])
+fotografa, comeco = m.jan.fotografar, []
+def outra_imagem(n):
+    img = fotografa(n)
+    if n == "c" and CENA in m.accoes:
+        comeco.append(m.t)
+        if m.t < comeco[0] + 10:
+            return Image.new("RGB", (1280, 720), (40, 90, 40))
+    return img
+m.jan.fotografar = outra_imagem
+m.correr()
+assert [l for l in m.log if "Minimapa lido" in l] == ["Minimapa lido pelo OBS.", "Minimapa lido do ecra."] and m.do_ecra > 100, m.log
+
 # outra janela tapa o CaptureAge: volta a frente em segundos, mesmo com alguem ao PC
 m = Mundo(lambda t: [PT] if t < 900 else [])
 trazidos, tapado = [], []
@@ -648,10 +677,12 @@ def a_acelerar(*a, **k):
 def travar(n, x, y):
     if (x, y) == ecras.VELOCIDADE_2X:
         travou.append(m.t)
+        antes_da_cena.append(CENA not in m.accoes)
     return clicar(n, x, y)
+antes_da_cena = []
 m.imagem, m.jan.clicar = a_acelerar, travar
 m.correr()
-assert len(travou) == 1 and m.accoes[-3:] == FIM, travou
+assert len(travou) == 1 and antes_da_cena == [True] and m.accoes[-3:] == FIM, travou
 # nao consegue sair: desiste sem clicar as cegas e sem comecar a live
 m = Mundo(lambda t: [PT, ELO])
 m.ecra, m.preso = ecras.OUTRO, True
@@ -827,6 +858,21 @@ assert r2.historico == r.historico and r2.segundos_na_live() == 2000, r2.histori
 assert registo.live_em_curso(1_020_000) is None  # registo antigo: nao e esta live
 registo.live_acabou()
 assert registo.live_em_curso(1_002_000) is None
+
+# uma live de 60 jogos em 20 horas: os registos dela ficam todos; so se apagam os de antes
+muitos, cfg = Path(tempfile.mkdtemp()), autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))
+agora = 1_798_000_000
+for n in range(-30, 60):
+    registo.Registo(PT, f"aoe2de://1/{n}", cfg, muitos, lambda: agora + n * 1200)
+ficaram = registo.desde(0, muitos)
+assert len(registo.desde(agora, muitos)) == 60 and 60 <= len(ficaram) <= 75, len(ficaram)
+
+# config.json de uma versao antiga: o que falta vem do exemplo, o que la esta fica
+camara.CONFIG = muitos / "config.json"
+camara.CONFIG.write_text('{"cla": {"nome": ""}, "paises_prioritarios": ["ao"], "limites": {"jogos_maximos": 3}}', encoding="utf-8")
+lida = camara.ler_config()
+assert lida["cla"] == dict(cfg["cla"], nome="") and lida["paises_prioritarios"] == ["ao"] and lida["limites"] == dict(cfg["limites"], jogos_maximos=3)
+assert lida["fim_do_jogo"] == cfg["fim_do_jogo"]
 r.registar(FALCAO, "aoe2de://1/falcao")
 r.registar(PT, "aoe2de://1/pt")
 assert [n for _, n, _ in r.historico] == ["Monoz vs Chart", "Falcao vs ChossMx", "Greed vs X"], r.historico

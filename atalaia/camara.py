@@ -10,6 +10,7 @@ from PIL import Image
 
 import minimapa
 
+VERSAO = "1.15"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -21,16 +22,22 @@ class Terminar(BaseException):
 
 
 def log(msg):
-    linha = f"{time.strftime('%H:%M:%S')}  {msg}"
+    linha = f"{time.strftime('%d/%m %H:%M:%S')}  {msg}"
     print(linha, flush=True)
     with open(RAIZ / "autostream.log", "a", encoding="utf-8") as f:
         f.write(linha + "\n")
 
 
 def ler_config():
+    """O config.json da pessoa. O que la faltar, por ser de uma versao anterior, vem do exemplo."""
+    exemplo = (RAIZ / "config.exemplo.json").read_text(encoding="utf-8")
     if not CONFIG.exists():
-        CONFIG.write_text((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"), encoding="utf-8")
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+        CONFIG.write_text(exemplo, encoding="utf-8")
+    return _completar(json.loads(CONFIG.read_text(encoding="utf-8")), json.loads(exemplo))
+
+
+def _completar(meu, exemplo):
+    return {**exemplo, **{k: _completar(v, exemplo[k]) if isinstance(v, dict) and isinstance(exemplo.get(k), dict) else v for k, v in meu.items()}}
 
 
 class Camara:

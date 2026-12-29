@@ -13,8 +13,7 @@ import traceback
 import ecras
 import minimapa
 import registo
-from autostream import VERSAO
-from camara import PARAR, Camara, Observador, ler_config, log
+from camara import PARAR, VERSAO, Camara, Observador, ler_config, log
 
 TIMELINE_SOBE = .0292  # com a barra de timeline ligada, o CaptureAge sobe o minimapa (42 pixeis em 1440)
 SEM_RELOGIO = 6  # segundos sem ler o relogio do jogo: so continua se o minimapa ainda for o mesmo
@@ -23,7 +22,7 @@ SEM_RELOGIO = 6  # segundos sem ler o relogio do jogo: so continua se o minimapa
 class Assistente(Observador):
     def __init__(self, cfg, janelas, dormir=time.sleep, agora=time.monotonic):
         super().__init__(dict(cfg, segundos_sem_uso_para_sair_da_pausa=float("inf")), janelas, dormir, agora)
-        self.espera_da_pessoa = cfg.get("assistente", {}).get("segundos_depois_de_mexer", 5)
+        self.espera_da_pessoa = cfg["assistente"]["segundos_depois_de_mexer"]
         self.dito = self.notas = None
         self.novo_jogo()
 

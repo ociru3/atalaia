@@ -35,26 +35,35 @@ def _engrossar(m):
     return m
 
 
-def _parecenca(canal, limite):
+def _parecenca(canal, limite, minimo=0):
     """Uma imagem que em cada ponto tem quantos pontos do contorno se veem com o canto do icone ai.
 
-    `canal` passa o limite onde ha contorno. Desconta o que passar em `_VAZIO`.
+    `canal` passa o limite onde ha contorno. Desconta o que passar em `_VAZIO`. None se nenhum ponto chega a `minimo`:
+    e o caso mais comum, e percebe-se cedo.
     """
     fina = canal.point([int(v > limite) for v in range(256)])
     grossa, soma = _engrossar(fina), Image.new("L", canal.size)
-    for dx, dy in _PONTOS:
+    for n, (dx, dy) in enumerate(_PONTOS, 1):
         soma = ImageChops.add(soma, ImageChops.offset(grossa, -dx, -dy))
+        if minimo and n % 16 == 0 and soma.getextrema()[1] + len(_PONTOS) - n < minimo:
+            return None  # mesmo que se vissem todos os que faltam, nao chegava
+    if soma.getextrema()[1] < minimo:
+        return None
     for dx, dy in _VAZIO:
         soma = ImageChops.subtract(soma, ImageChops.offset(fina, -dx, -dy))
     return soma
 
 
-def procurar(mapa):
-    """(brancos, pretos): a parecenca de cada ponto do minimapa com um castelo em construcao e com um acabado."""
+def brancos(mapa, minimo=0):
+    """A parecenca de cada ponto do minimapa com um castelo em construcao."""
     r, g, b = mapa.convert("RGB").split()
-    menor = ImageChops.darker(ImageChops.darker(r, g), b)
-    maior = ImageChops.invert(ImageChops.lighter(ImageChops.lighter(r, g), b))
-    return _parecenca(menor, 175), _parecenca(maior, 195)
+    return _parecenca(ImageChops.darker(ImageChops.darker(r, g), b), 175, minimo)
+
+
+def pretos(mapa):
+    """O mesmo, com um castelo acabado."""
+    r, g, b = mapa.convert("RGB").split()
+    return _parecenca(ImageChops.invert(ImageChops.lighter(ImageChops.lighter(r, g), b)), 195)
 
 
 def onde(soma):
@@ -87,13 +96,14 @@ class Castelos:
         `cores`: as dos jogadores."""
         if mapa.size != TAMANHO:
             mapa = mapa.resize(TAMANHO)
-        brancos, pretos = procurar(mapa)
-        for canto in onde(brancos):
+        # Sem nenhuma obra a seguir, basta saber que nao ha outra; e quase sempre assim.
+        em_obra = brancos(mapa, 0 if self.obras else VE_SE * len(_PONTOS))
+        for canto in onde(em_obra) if em_obra else []:
             if not any(abs(o["canto"][0] - canto[0]) <= 3 and abs(o["canto"][1] - canto[1]) <= 3 for o in self.obras):
                 self.obras.append(dict(canto=canto, desde=agora, visto=agora, vezes=0, falta=0, dono=None, cores={}))
-        negados, ficam = 0, []
+        negados, ficam, acabados = 0, [], pretos(mapa) if self.obras else None
         for o in self.obras:
-            branco, preto = _aqui(brancos, o["canto"]), _aqui(pretos, o["canto"])
+            branco, preto = _aqui(em_obra, o["canto"]), _aqui(acabados, o["canto"])
             for cor in _cores_a_volta(px, o["canto"]):
                 o["cores"][cor] = agora
             if preto > branco and preto >= .5:

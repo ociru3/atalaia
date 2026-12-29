@@ -6,7 +6,7 @@
 2. Confirme no OBS, em Definições, Stream, um servidor do Restream perto de si ou o Autodetect.
 3. Se a ligação costuma cair, desligue o Stream Delay em Definições, Avançadas. Com ele ligado, o OBS não consegue baixar a qualidade quando a internet falha.
 4. Decida se quer o Automatic Scene Switcher (menu Tools). Ligado, o público vê os menus do jogo entre partidas.
-5. Corra `iniciar.bat`. Se o painel do Restream não ficar preenchido, o programa copia o título e pede-lhe que o cole.
+5. Corra `iniciar.bat`. Se o painel do Restream não ficar preenchido, o programa copia o título e pede-lhe que o cole. Sem resposta em 3 minutos, começa a live com o nome anterior; o novo entra com a descrição, no fim.
 
 ## Durante a live
 
@@ -46,4 +46,4 @@ No fim da partida, o assistente espera. Quando abrir outra, recomeça sozinho. N
 | A ligação ao Restream caiu | Mude de servidor no OBS |
 | A live pode continuar ligada | Pare-a no OBS e confirme no YouTube e na Twitch |
 
-O registo geral fica em `autostream.log`. Cada partida tem uma pasta em `registos/`.
+O registo geral fica em `autostream.log`. Cada partida tem uma pasta em `registos/`: ficam as das últimas 24 horas e, das mais antigas, até completar 40 (`registo.jogos_guardados`).

@@ -127,11 +127,12 @@ def timeline(img):
     """A barra de timeline do CaptureAge esta ligada, ao fundo da janela.
 
     Empurra os controlos para cima: onde costuma estar o 2X fica a barra, e um clique ai volta atras no jogo.
-    Reconhece-se pela faixa preta lisa entre os controlos e a barra, que atravessa o minimapa.
+    Reconhece-se pela faixa preta lisa entre os controlos e a barra, que atravessa o minimapa. A pagina inicial
+    do CaptureAge tambem e preta ai, mas nao tem os controlos por cima da faixa.
     """
     w, h = img.size
-    pontos = [img.getpixel((int((.385 + .005 * n) * w), int(y * h)))[:3] for y in (.9765, .979) for n in range(46)]
-    return all(max(p) <= 26 and max(p) - min(p) <= 6 for p in pontos)
+    faixa, controlos = ([img.getpixel((int((.385 + .005 * n) * w), int(y * h)))[:3] for y in ys for n in range(46)] for ys in ((.9765, .979), (.97,)))
+    return all(max(p) <= 26 and max(p) - min(p) <= 6 for p in faixa) and sum(max(p) > 32 for p in controlos) >= 23
 
 
 # Algarismos do relogio do jogo, em 8 x 12, tirados de ecras reais do CaptureAge

@@ -10,12 +10,14 @@ import urllib.request
 from datetime import datetime
 from http.client import HTTPException
 
+from camara import VERSAO
+
 API = "https://data.aoe2companion.com/api/"
 RANKED = ("rm_1v1", "ew_1v1", "dm_1v1")
 
 
 def buscar(caminho, parametros):
-    pedido = urllib.request.Request(API + caminho + "?" + urllib.parse.urlencode(parametros), headers={"User-Agent": "Atalaia/1.1"})
+    pedido = urllib.request.Request(API + caminho + "?" + urllib.parse.urlencode(parametros), headers={"User-Agent": f"Atalaia/{VERSAO}"})
     with urllib.request.urlopen(pedido, timeout=15) as r:
         return json.load(r)
 
