@@ -128,4 +128,22 @@ r = filmar([UM] * 3 + [UM + GRANDE] * 40 + [UM] * 6)   # batalha grande: vai log
 assert all(junto(x, 202) and x[1] for x in r[3:43]) and junto(r[-1], 100), r
 r = filmar([GRANDE, [], [], GRANDE, [], [], [], [], []])   # aguenta uma pausa curta nos piscos
 assert all(r[:6]) and r[-1] is None, r
+
+# 12. reliquias: uma unidade a passar por cima de uma parece um ataque, mas elas estao sempre la
+def com_reliquia(tapada=False, ataque=None):
+    """Uma reliquia; `tapada`: um soldado passa-lhe por cima em duas das cinco imagens."""
+    return [m.ler(mapa((60, 70, 8, AZUL), (40, 75, 2, VERMELHO if tapada and i > 2 else BRANCO),
+                       *([(ataque, 75, 2, BRANCO if i % 2 else VERMELHO)] if ataque else [])), {1, 2}) for i in range(5)]
+
+
+for antes, conta in ((0, True), (3, True), (12, False)):
+    a = m.Ataques()
+    for i in range(antes):
+        a.ver(com_reliquia(), (307, 151), i * 2)
+    for i in range(6):
+        a.ver(com_reliquia(tapada=True), (307, 151), (antes + i) * 2)
+        assert bool(a.novos) is conta, (antes, i, a.novos)
+a.ver(com_reliquia(tapada=True, ataque=46), (307, 151), 60)  # um ataque mesmo ao lado continua a contar
+assert len(a.novos) == 1 and abs(a.novos[0][0] * 307 - 47) < 2, a.novos
+assert (41, 76) in a.brancos and (47, 76) in a.brancos
 print("ok")

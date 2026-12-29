@@ -37,7 +37,7 @@ class Registo:
         self.relogio, self.inicio = relogio, relogio()
         nomes = re.sub(r"[^\w-]+", "_", " vs ".join(j["nome"] for j in jogo["jogadores"]))[:60]
         self.pasta = Path(pasta) / f"{time.strftime('%Y-%m-%d_%H%M%S', time.localtime(self.inicio))}_{nomes}"
-        self.imagens, self.ultima_imagem, self.ultimo, self.momentos = 0, -99, None, 0
+        self.imagens, self.ultima_imagem, self.ultimo, self.momentos = 0, -99, None, []
         self.maximo_imagens = cfg["registo"]["imagens_por_jogo"]
         try:
             self.pasta.mkdir(parents=True, exist_ok=True)
@@ -47,10 +47,11 @@ class Registo:
         except OSError:
             pass  # sem disco ou sem permissao: o registo nunca pode parar a live
 
-    def decisao(self, modo, ponto, clique, piscos, regioes, unidades, imagem, contas=None, recursos=None, parados=None):
+    def decisao(self, modo, ponto, clique, piscos, regioes, unidades, imagem, contas=None, recursos=None, parados=None, baixas=None):
         """`clique`: True (camara movida), False (CaptureAge nao estava a frente) ou None (ja la estava).
 
-        `contas`: (tropas, aldeoes) de cada jogador, se se leram; `recursos`: (comida, ouro, idade); `parados`: segundos de Town Center parado.
+        `contas`: (tropas, aldeoes) de cada jogador, se se leram; `recursos`: (comida, ouro, idade); `parados`: segundos de Town Center parado;
+        `baixas`: (relogio, mortes, matou, aldeoes mortos, aldeoes que matou, valor do exercito), a ultima leitura.
         """
         s = round(self.relogio() - self.inicio, 1)
         linha = dict(s=s, hora=time.strftime("%H:%M:%S", time.localtime(self.relogio())), modo=modo, ponto=_curto(ponto), clique=clique,
@@ -62,6 +63,8 @@ class Registo:
             linha["recursos"] = recursos
         if parados and any(parados):
             linha["parados"] = parados
+        if baixas and any(baixas):
+            linha["baixas"] = [[b[0], *b[1]] if b else None for b in baixas]
         novo = (modo, _curto(ponto, 1))
         try:
             if novo != self.ultimo and s - self.ultima_imagem >= 3 and self.imagens < self.maximo_imagens:
@@ -75,9 +78,9 @@ class Registo:
 
     def momento(self, nome, ecra):
         """Guarda o ecra inteiro de um grande momento, para se conferir depois se aconteceu mesmo."""
-        if self.momentos >= 12:
+        if self.momentos.count(nome) >= 4 or len(self.momentos) >= 24:
             return
-        self.momentos += 1
+        self.momentos.append(nome)
         try:
             ecra.convert("RGB").save(self.pasta / f"{int(self.relogio() - self.inicio):05}_{nome}.jpg", quality=80)
         except Exception:

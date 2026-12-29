@@ -16,9 +16,10 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `cla.minutos_maximos` | Partidas do clã mais antigas são ignoradas |
 | `cao.furia` | Quantos segundos dura a fúria do cão numa batalha. Apagar o bloco `cao` desliga as reacções |
 | `cao.piscos_batalha` | Ataques ao mesmo tempo na mesma zona para o cão reagir. A câmara usa `ataques.piscos_batalha` |
+| `cao.piscos_guerra` | Ataques ao mesmo tempo no mapa todo para o cão dizer que é guerra |
 | `cao.segundos_entre_reaccoes` | Tempo mínimo entre duas reacções |
-| `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (castelo negado, tiro de mangonel, aldeão morto pelo javali) |
-| `cao.segundos_a_cantar` | Silêncio que o programa guarda depois de um momento em que o cão canta |
+| `cao.segundos_entre_momentos` | Tempo mínimo entre dois grandes momentos (a lista está em [arquitectura.md](arquitectura.md)) |
+| `cao.segundos_a_cantar` | Silêncio que o programa guarda depois do momento em que o cão canta. Só acontece uma vez por partida |
 | `cao.segundos_de_aviso` | Quanto tempo um aviso pode esperar pela vez dele antes de perder o sentido |
 | `cao.segundos_entre_repousos` | De quanto em quanto tempo se repete ao cão a cara de repouso, para o caso de a página recarregar |
 | `cao.quase` | Comida e ouro que o primeiro jogador tem de passar para o aviso de Castle e o de Imperial |

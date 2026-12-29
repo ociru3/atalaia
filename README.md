@@ -4,7 +4,7 @@ Realizador automático de lives de **Age of Empires II: Definitive Edition**. Es
 
 Corre no seu PC, sem IA e sem gastar créditos. *Atalaia* é a torre de vigia de onde se avistava o inimigo.
 
-**Versão actual:** 1.13 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
+**Versão actual:** 1.14 ([o que mudou](CHANGELOG.md) · [próximas versões](docs/roteiro.md))
 
 ## O que faz
 

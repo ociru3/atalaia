@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 1.14 (29/12/2026)
+
+O cão fala na altura certa.
+
+- Lê os avisos que o CaptureAge escreve: castelo atacado e unidade convertida por um monge. São os únicos momentos para "defender o castelo" e para o "wololo".
+- Baixas lidas na tabela K/D. O tiro de mangonel passa a contar com 5 tropas mortas, ou com 3 ou 4 das caras, como elefantes. O aldeão morto pelo javali deixa de ser uma suposição.
+- Reconhece no minimapa um edifício destruído. Com isso, ou com mais de 5 tropas perdidas de uma vez, o cão grita, no máximo 2 vezes por partida.
+- Mangonéis a lutar: no máximo 2 vezes por partida. A canção, uma vez por partida.
+- Mais de 7 ataques ao mesmo tempo no mapa é guerra. Na Imperial, a batalha grande tem um evento próprio.
+- O cão sabe em que idade vai o jogo. A Imperial nunca era reconhecida depois de lá se chegar: o brasão muda de desenho.
+- As relíquias já não passam por ataques, nem para a câmara nem para o cão.
+
 ## 1.13 (29/12/2026)
 
 - `terminar.bat`, ou Ctrl+Alt+T em qualquer janela, fecha a live a meio como se os jogos tivessem acabado: "Stream Ended", descrição com os jogos, e só depois pára. Também funciona em pausa, e com o programa já fechado e a live ainda no ar.

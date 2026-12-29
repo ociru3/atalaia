@@ -3,9 +3,13 @@
 Os nomes sao os que a pagina do cao conhece. Na duvida nao diz nada: a frase dele da nome ao que se passou.
 """
 import ecras
+from avisos import Avisos
 from castelos import Castelos
+from edificios import Edificios
 
 CASTELO, MANGONEL, JAVALI = "castelo_negado", "tiro_mangonel", "aldeao_javali"
+ATACADO, CONVERSAO = "castelo_atacado", "wololo"            # o CaptureAge escreve-os
+EDIFICIO, PERDAS, LUTA = "edificio_destruido", "muitas_baixas", "mangonel_luta"
 CASTLE, IMPERIAL = "castle_em_breve", "imperial_em_breve"  # avisos: o que esta para acontecer
 QUASE = {CASTLE: dict(comida=700, ouro=150), IMPERIAL: dict(comida=900, ouro=700)}  # custam 800 e 200, 1000 e 800
 PRIMEIRO, PARADO = "primeiro_ataque", "tc_parado"
@@ -16,10 +20,10 @@ SO_CACA = 900        # segundos de jogo; daqui em diante um pisco e guerra, mesm
 AO_PE = 8            # pixeis do minimapa: a cacar so ha unidades de um jogador a volta do pisco
 PRIMEIRO_CASTELO = 780  # segundos de jogo; nas partidas gravadas o primeiro foi mandado construir aos 855
 MAPA = 307, 151      # tamanho do minimapa em que `px` vem
-SALTO_MAXIMO = 8     # segundos de jogo entre leituras: mais do que isso e o CaptureAge a acelerar
-MORTOS_DE_UMA_VEZ = 6
+SALTO_MAXIMO = 12    # segundos de jogo entre leituras: mais do que isso e o CaptureAge a acelerar
+UM_TIRO, MUITAS = 5, 6     # tropas perdidas de uma leitura para a outra: por um mangonel, e ao todo
+VALOR_DE_UM_TIRO = 500     # 3 elefantes de batalha valem uns 600: um tiro que mata poucas tropas caras tambem conta
 FIM_DO_JAVALI = 480  # segundos de jogo; depois disso quem mata aldeoes e o adversario
-CONFIRMAR_ALDEAO = 10  # segundos de jogo: um aldeao que se esconde no Town Center volta antes
 
 
 class Pausa:
@@ -58,18 +62,21 @@ class Momentos:
         self.despedidos = set()            # os jogadores de quem ja se disse
         self.comecou = None                # relogio da primeira leitura
         self.recursos = []                 # [(comida, ouro, idade)] nesta leitura
-        self.castelos = Castelos()
+        self.castelos, self.edificios, self.avisos = Castelos(), Edificios(), Avisos()
         self.pausa = Pausa()
         self.avisou = False                # um erro repetido so se escreve uma vez no log
         self.relogio = None
         self.lidas = [None, None]          # (tropas, aldeoes) nesta leitura, ou None
-        self.contas = [None, None]         # a ultima leitura boa: (relogio, tropas, aldeoes)
+        self.contas = [None, None]         # a ultima leitura boa
+        self.baixas = [None, None]         # (relogio, ecras.Baixas) da ultima leitura boa dos dois jogadores
+        self.valores = [None, None]        # (relogio, valor do exercito) da ultima vez que se leu
+        self.perdidas = 0                  # tropas mortas pelo ultimo tiro de mangonel
         self.com_mangonel = [-99, -99]     # relogio da ultima vez que se viram mangoneis de cada jogador
-        self.baixa = [None, None]          # aldeao que falta: (relogio, quantos havia)
-        self.queda = [None, None]          # tropas que cairam de uma vez: quantas ficaram
+        self.sozinhos = [None, None]       # aldeoes mortos sem ser pelo adversario, na ultima leitura
+        self.ja_mortos = [None, None]      # os que ja se disseram
 
-    def ver(self, ecra, mapa, px, cores, relogio, agora, piscos=()):
-        """`mapa`: o minimapa em tamanho real; `piscos`: [(x, y, pixeis)] em fraccoes dele. Sem relogio, ou com ele parado, nada se conclui."""
+    def ver(self, ecra, mapa, px, cores, relogio, agora, piscos=(), brancos=()):
+        """`mapa`: o minimapa em tamanho real; `piscos`: [(x, y, pixeis)] em fraccoes dele; `brancos`: os pontos brancos, como em `px`. Sem relogio, ou com ele parado, nada se conclui."""
         self.lidas, self.recursos, self.parados = [None, None], [], [None, None]
         if self.pausa.ver(relogio, agora):
             self.tarde.discard(PAUSA)
@@ -82,14 +89,21 @@ class Momentos:
         for lado, tem in enumerate(ecras.mangoneis(ecra)):
             if tem:
                 self.com_mangonel[lado] = relogio
-        antes, self.lidas = self.contas, ecras.contas(ecra)
-        self.contas = [(relogio, *lida) if lida else velha for lida, velha in zip(self.lidas, antes)]
-        for lado in (0, 1):
-            if self.lidas[lado]:
-                if self._tiro(lado, antes):
-                    achados.append(MANGONEL)
-                if self._javali(lado, antes):
+        self.lidas = ecras.contas(ecra)
+        self.contas = [lida or velha for lida, velha in zip(self.lidas, self.contas)]
+        antes, lidas = self.baixas, ecras.baixas(ecra)
+        if None not in lidas:  # os numeros de um conferem-se com os do outro
+            self.baixas = [(relogio, lida) for lida in lidas]
+            for lado in (0, 1):
+                achados += [nome for nome in self._mortes(lado, antes) if nome not in achados]
+                if lidas[lado].valor is not None:
+                    self.valores[lado] = relogio, lidas[lado].valor
+                if self._javali(lado):
                     achados.append(JAVALI)
+        atacado, convertida = self.avisos.ver(ecra)
+        achados += [ATACADO] * atacado + [CONVERSAO] * convertida
+        if self.edificios.ver(px, brancos, agora):
+            achados.append(EDIFICIO)
         if self._primeiro_ataque(piscos, px, cores):
             achados.append(PRIMEIRO)
         return achados + self._avisos(ecra)
@@ -105,7 +119,7 @@ class Momentos:
             self.comecou = self.relogio
         if PRIMEIRO in self.avisados or self.comecou > JA_IA_A_MEIO:
             return False
-        lidas = [c[1] for c in self.contas if c]
+        lidas = [c[0] for c in self.contas if c]
         if lidas and max(lidas) < 3:
             return False  # um javali cacado com o batedor do adversario a ver
         for fx, fy, _ in piscos:
@@ -152,37 +166,36 @@ class Momentos:
                 novos.append(aviso)
         return novos
 
-    @staticmethod
-    def _perdidas(antes, agora):
-        """Tropas a menos entre duas leituras seguidas; None se estao longe demais uma da outra."""
-        if not antes or not agora or not 0 < agora[0] - antes[0] <= SALTO_MAXIMO:
-            return None
-        return antes[1] - agora[1]
+    def _mortes(self, lado, antes):
+        """O que mudou na tabela de baixas desde a ultima leitura: tiro de mangonel, muitas tropas perdidas, aldeao morto pelo javali."""
+        outro, velho, novo = 1 - lado, antes[lado], self.baixas[lado]
+        if not velho or novo[0] - velho[0] > SALTO_MAXIMO:
+            return []
+        (velho, novo), (dele_antes, dele) = (velho[1], novo[1]), (antes[outro][1], self.baixas[outro][1])
+        mortes, matou = novo.mortes - velho.mortes, dele.matou - dele_antes.matou
+        if abs(mortes - matou) > 1 or not 0 <= mortes <= 60:
+            return []  # as duas colunas tem de contar o mesmo, senao e um algarismo mal lido
+        tropas = mortes - (novo.aldeoes_mortos - velho.aldeoes_mortos)
+        dele_perdidas = dele.mortes - dele_antes.mortes
+        quando, valor = self.valores[lado] or (-99, 0)
+        caras = novo.valor is not None and self.relogio - quando <= 2 * SALTO_MAXIMO and valor - novo.valor >= VALOR_DE_UM_TIRO
+        if self.relogio - self.com_mangonel[outro] <= 60:
+            if dele_perdidas <= 2 and (tropas >= UM_TIRO or tropas >= 3 and caras):
+                self.perdidas = tropas
+                return [MANGONEL]
+            if tropas >= 2:
+                return [LUTA]
+        return [PERDAS] if tropas >= MUITAS else []
 
-    def _tiro(self, lado, antes):
-        """Muitas tropas mortas entre duas leituras, com mangoneis do outro lado, e que na leitura seguinte nao voltaram."""
-        outro, tropas = 1 - lado, self.contas[lado][1]
-        esperava, self.queda[lado] = self.queda[lado], None
-        if esperava is not None and tropas <= esperava + 1:
-            return True
-        perdidas, dele = self._perdidas(antes[lado], self.contas[lado]), self._perdidas(antes[outro], self.contas[outro])
-        if (perdidas or 0) >= MORTOS_DE_UMA_VEZ and dele is not None and dele <= 2 and self.relogio - self.com_mangonel[outro] <= 60:
-            self.queda[lado] = tropas
-        return False
-
-    def _javali(self, lado, antes):
-        """No inicio do jogo, um aldeao a menos que nao volta, sem tropas do adversario alem do batedor."""
-        velho, novo, dele = antes[lado], self.contas[lado], self.contas[1 - lado]
-        if self.relogio > FIM_DO_JAVALI or not dele or dele[1] > 1:
-            self.baixa[lado] = None
+    def _javali(self, lado):
+        """No inicio do jogo, morreu um aldeao que o adversario nao matou. Confirma-se na leitura seguinte."""
+        if self.relogio > FIM_DO_JAVALI:
             return False
-        if self.baixa[lado]:
-            quando, havia = self.baixa[lado]
-            if novo[2] != havia - 1 or novo[0] - velho[0] > SALTO_MAXIMO:
-                self.baixa[lado] = None  # voltou, ou nasceu outro e ja nao se sabe
-            elif self.relogio - quando >= CONFIRMAR_ALDEAO:
-                self.baixa[lado] = None
-                return True
-        elif velho and 0 < novo[0] - velho[0] <= SALTO_MAXIMO and velho[2] - novo[2] == 1:
-            self.baixa[lado] = novo[0], velho[2]
-        return False
+        sozinhos = self.baixas[lado][1].aldeoes_mortos - self.baixas[1 - lado][1].aldeoes_que_matou
+        antes, self.sozinhos[lado] = self.sozinhos[lado], sozinhos
+        if self.ja_mortos[lado] is None:
+            self.ja_mortos[lado] = sozinhos  # quem abre o jogo a meio
+        if antes != sozinhos or sozinhos <= self.ja_mortos[lado]:
+            return False
+        self.ja_mortos[lado] = sozinhos
+        return True

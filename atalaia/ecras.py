@@ -1,5 +1,7 @@
 """Reconhece em que ecra esta o Age of Empires II, pelos botoes vermelhos (posicoes em fraccoes do ecra)."""
 
+from typing import NamedTuple, Optional
+
 from PIL import Image, ImageChops
 
 # ecra: (pontos que tem de ser vermelhos, pontos que nao podem ser, o que fazer para sair)
@@ -235,12 +237,15 @@ def _cinzento(img, x0, y0, x1, y1):
     return parte if parte.size == (x1 - x0, y1 - y0) else parte.resize((x1 - x0, y1 - y0))
 
 
-def _numero(img, x0, y0, x1, y1, milhares=False):
+def _numero(img, x0, y0, x1, y1, milhares=False, apagado=False):
     """O numero claro sobre escuro num rectangulo (pixeis de uma janela de 2560x1440), ou None.
 
     `milhares`: aceita tambem "1234" e "2.7k", que e como o CaptureAge escreve os numeros grandes.
+    `apagado`: escrito a cinzento, em vez de quase branco.
     """
     parte = _cinzento(img, x0, y0, x1, y1)
+    if apagado:
+        parte = parte.point([min(255, int(1.45 * v)) for v in range(256)])
     w, h = parte.size
     p, texto = parte.load(), ""
     colunas = _faixas([x for x in range(w) if max(p[x, y] for y in range(h)) > 125], 1)
@@ -279,13 +284,15 @@ def contas(img):
 _RECURSOS = [((432, 1, 500, 28), (558, 1, 626, 28), 787), ((1977, 1, 2045, 28), (2103, 1, 2171, 28), 1739)]
 
 
-# Os numerais do brasao, em 18 x 8 tons de cinzento, tirados de 7 partidas reais
+# Os numerais do brasao, em 18 x 8 tons de cinzento, tirados de partidas reais. O da Imperial muda de desenho quando la se chega
 _IDADES = {
     1: bytes.fromhex("1f1e6069736a44374a493b3529284928191d134366737751437c9d6555583f2b204e132216744f714b343949f28b49443e3a35482321206b533628343f6bf1876f4524453c2d351f24321e4253385361ee985d402c38401c3a1c20561c3b3055486ce9a24e3728373f1d3d1f13631224382c6158e9964134493b2a32341e15564549473e4a3edf7a3142254819501c1d"),
     2: bytes.fromhex("203f583d483edc624f3d93b3463f1d232220212d7331565fda65533994b54a4a171a202221215d343044de5e503a91af1835272221211f253b4a4353df57514394b1192f2d22221e241f23632b40df5f474194a51b2d2c1f212020211d4c2f43de5d434a97b2243026211f222020212c6f6573724e6064655a3e1f1f1f202020201e4f294327342a2b17232a201e1f20"),
     3: bytes.fromhex("30241928547e5f5e80744d58827e88844d353027181e39e1623abf923836e576717c4a383126191d36e3633cbf8e2f3de274526b4e3a31271a1c33e3603ac392414fe57c62724835362d191c34e35c28be914340e87f5a4738343c2c181a34e55b24bc993c41e58c592a2d303c341c1a30e15f20bb923e4ae5682a272b2c265e19244ee76e39c59b4a6be474362e2d26"),
     4: bytes.fromhex("271916283789ab9ca9977769ab8c5f22211e1f18131a1f3fae36aa661f1bb451552024211f1718130e45ad4e7c832b5692364d2e201f1d151e1e224da5455ca44b9a642b2c381f1d1f212c262e44943528a47abc413c4b39252221070e1619438e1c0d86a797546654483f1e201720211f439e210a5bc87d65524f473d1f1f2724252c6d8c5d4669a084717661573922"),
 }
+
+_IMPERIAL = bytes.fromhex("2228323038354135253331303a41391b101b1f1c111a31353524171c1f110f25443c0617220f192f1f3239241d032d1e181959580219202528271b142f2226152b2102045d65231e1f203436210d16172900000002173f0f182023081c2e3b62686e65626257514b641a1e1e1e180c252e6acf65c3824025d876671f1e1f1d10130f0d50cd3da18e1d39b54d5f281d1d")
 
 
 def _idade(img, x0):
@@ -298,6 +305,8 @@ def _idade(img, x0):
     r, g, b = parte.split()
     menor, maior = ImageChops.darker(ImageChops.darker(r, g), b), ImageChops.lighter(ImageChops.lighter(r, g), b)
     visto = menor.resize((18, 8), Image.BOX).tobytes()
+    if _parecidos(visto, _IMPERIAL) > .8:
+        return 4
     parecenca, idade = max((_parecidos(visto, molde), n) for n, molde in _IDADES.items())
     if parecenca < .8:
         return None
@@ -320,6 +329,26 @@ def recursos(img):
 def parados(img):
     """Segundos que o Town Center de cada jogador ja esteve parado: a coluna IDL TC da tabela em baixo. None se nao se leu."""
     return [_minutos(_cinzento(img, 2350, y, 2446, y + 26)) for y in (1323, 1384)]  # a linha de cima e a do jogador da esquerda
+
+
+class Baixas(NamedTuple):
+    """O que a tabela em baixo diz de um jogador. Os totais incluem os aldeoes."""
+    mortes: int
+    matou: int
+    aldeoes_mortos: int
+    aldeoes_que_matou: int
+    valor: Optional[int]  # quanto custou o exercito que tem
+
+
+def baixas(img):
+    """As colunas K/D, ECO K/D e VAL do jogador da esquerda e do da direita; None em vez das que nao se leram."""
+    lidas = []
+    for y in (1323, 1384):
+        matou, eco = (_numero(img, x0, y, x1, y + 26) for x0, x1 in ((1812, 1888), (1925, 1998)))
+        mortes, aldeoes = (_numero(img, x0, y + 27, x1, y + 51, apagado=True) for x0, x1 in ((1812, 1888), (1925, 1998)))
+        certo = None not in (mortes, matou, aldeoes, eco) and mortes >= aldeoes
+        lidas.append(Baixas(mortes, matou, aldeoes, eco, _numero(img, 2136, y, 2232, y + 26, True)) if certo else None)
+    return lidas
 
 
 def _minutos(parte):

@@ -1,17 +1,22 @@
-"""Testa o reconhecimento dos grandes momentos: castelo negado, tiro de mangonel, aldeao morto pelo javali."""
+"""Testa o reconhecimento dos grandes momentos da partida."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 from PIL import Image, ImageDraw
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "atalaia"))
 
+import avisos
 import castelos
 import ecras
+import edificios
+import minimapa
 import momentos
 from castelos import Castelos
-from momentos import CASTELO, CASTLE, IMPERIAL, JAVALI, MANGONEL, PARADO, PRIMEIRO, Momentos
+from ecras import Baixas
+from momentos import ATACADO, CASTELO, CASTLE, CONVERSAO, EDIFICIO, IMPERIAL, JAVALI, LUTA, MANGONEL, PARADO, PERDAS, PRIMEIRO, Momentos
 
 TERRENO, VERMELHO, AZUL = (92, 142, 70), (170, 35, 0), (40, 40, 160)
 
@@ -77,35 +82,114 @@ assert ecras.contas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, No
 assert ecras.mangoneis(errado) == [False, False]
 
 
-# --- tropas e aldeoes ao longo do jogo
-def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
-    """`leituras`: [(esquerda, direita)], cada um (tropas, aldeoes) ou None."""
-    m, achados = Momentos(), []
+def fingir(**leituras):
+    """O que `Momentos` le do ecra: nada, menos o que se der aqui."""
+    nada = dict(contas=lambda e: [None, None], baixas=lambda e: [None, None], mangoneis=lambda e: [False, False],
+                parados=lambda e: [None, None], recursos=lambda e: [(None, None, None)] * 2)
+    momentos.ecras = SimpleNamespace(**{**nada, **leituras})
+
+
+def partida(quase=None):
+    m = Momentos(quase)
     m.castelos.ver = lambda *a: 0
-    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: list(e)), mangoneis=staticmethod(lambda e: list(mangoneis)), parados=staticmethod(lambda e: [None, None]),
-                                   recursos=staticmethod(lambda e: [(0, 0, None)] * 2)))
+    m.avisos.ver = lambda e: (False, False)
+    return m
+
+
+# --- a tabela de baixas, em baixo a direita
+def tabela_kd(*jogadores):
+    """`jogadores`: (matou, mortes, aldeoes que matou, aldeoes mortos, valor), da esquerda e da direita."""
+    img = Image.new("RGB", (2560, 1440), (30, 30, 30))
+    for y, (matou, mortes, eco, aldeoes, valor) in zip((1326, 1387), jogadores):
+        for x1, dy, v, apagado in ((1886, 0, matou, 0), (1886, 27, mortes, 1), (1996, 0, eco, 0), (1996, 27, aldeoes, 1), (2230, 0, valor, 0)):
+            for n, c in enumerate(reversed(str(v))):
+                tom = Image.frombytes("L", (8, 12), ecras._TONS[c]).resize((9, 17))
+                img.paste(tom.point([int(v / 1.45) for v in range(256)]) if apagado else tom, (x1 - 10 - 11 * n, y + dy))
+    return img
+
+
+assert ecras.baixas(tabela_kd((157, 129, 3, 42, 1725), (129, 157, 42, 3, 980))) == [(129, 157, 42, 3, 1725), (157, 129, 3, 42, 980)]
+assert ecras.baixas(tabela_kd((0, 1, 0, 1, 80), (0, 0, 0, 0, 80))) == [(1, 0, 1, 0, 80), (0, 0, 0, 0, 80)]
+assert ecras.baixas(tabela_kd((3, 2, 0, 9, 80), (0, 0, 0, 0, 80)))[0] is None  # mais aldeoes mortos do que mortes
+assert ecras.baixas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]
+
+
+# --- mortes ao longo do jogo
+def jogar(leituras, mangoneis=(False, False), passo=4, inicio=1000):
+    """`leituras`: [(esquerda, direita)], cada um (tropas mortas, aldeoes mortos, valor) ou None. Mata sempre o outro."""
+    m, achados = partida(), []
     for n, par in enumerate(leituras):
-        achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
-    return achados
+        lidas = []
+        for eu, ele in (par, par[::-1]):
+            lidas.append(eu and Baixas(eu[0] + eu[1], ele[0] + ele[1] - (len(ele) > 3) if ele else 0, eu[1], ele[1] - (len(ele) > 3) if ele else 0, eu[2]))
+        fingir(baixas=lambda e: lidas, mangoneis=lambda e: list(mangoneis))
+        achados += [(n, a) for a in m.ver(None, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
+    return achados, m.perdidas
 
 
-dele = (20, 60)
-tiro = [((25, 60), dele), ((17, 60), dele), ((17, 60), dele), ((17, 60), dele)]
-assert jogar(tiro, (False, True)) == [(2, MANGONEL)]
-assert jogar(tiro) == jogar(tiro, (True, False)) == []              # sem mangoneis do outro lado
-assert jogar(tiro, (False, True), passo=19) == []                   # o CaptureAge a acelerar
-assert jogar([tiro[0], ((17, 60), (12, 60))] + tiro[2:], (False, True)) == []  # morreram dos dois lados: e uma batalha
-assert jogar([tiro[0], tiro[1], tiro[0], tiro[0]], (False, True)) == []        # voltaram: estavam escondidos ou leu-se mal
-assert jogar([tiro[0], (None, dele), tiro[1], tiro[2]], (False, True)) == [(3, MANGONEL)]  # uma leitura falhada
+dele = (6, 3, 1700)
+tiro = [((5, 0, 2900), dele), ((11, 0, 2700), dele), ((11, 0, 2700), dele)]
+assert jogar(tiro, (False, True)) == ([(1, MANGONEL)], 6)
+assert jogar(tiro) == jogar(tiro, (True, False)) == ([(1, PERDAS)], 0)          # sem mangoneis do outro lado
+assert jogar(tiro, (False, True), passo=19) == ([], 0)                          # o CaptureAge a acelerar
+assert jogar([tiro[0], ((11, 0, 2700), (9, 3, 1500))], (False, True))[0] == [(1, LUTA)]  # morreram dos dois lados
+elefantes = [((5, 0, 2940), dele), ((8, 0, 2340), dele), ((11, 1, 1740), dele)]  # o jogo do Red Phosphorus na live de 29/12
+assert jogar(elefantes, (False, True)) == ([(1, MANGONEL), (2, MANGONEL)], 3)
+assert jogar([elefantes[0], ((5, 0, None), dele), elefantes[1]], (False, True)) == ([(2, MANGONEL)], 3)
+assert jogar([elefantes[0], ((8, 0, 2700), dele)], (False, True))[0] == [(1, LUTA)]       # tres unidades baratas
+assert jogar([elefantes[0], ((6, 0, 2340), dele)], (False, True))[0] == []
+assert jogar([((5, 0, 2900), dele), ((10, 0, 2700), dele)])[0] == []            # "mais de 5": cinco nao chegam
+assert jogar([((5, 0, 2900), dele), ((5, 9, 2900), dele)])[0] == []             # so aldeoes
+assert jogar([((5, 0, 2900), dele), ((95, 0, 2700), dele)])[0] == []            # um algarismo mal lido
+assert jogar([((5, 0, 2900), dele), (None, dele), ((11, 0, 2700), dele)])[0] == [(2, PERDAS)]
 
-cedo = dict(inicio=200)
-ele, menos, mais = ((1, 14), (1, 15)), ((1, 13), (1, 15)), ((1, 15), (1, 15))
-assert jogar([ele, ele] + [menos] * 6, **cedo) == [(5, JAVALI)]
-assert jogar([ele, ele, menos, menos, ele, ele, ele], **cedo) == []  # escondeu-se no Town Center
-assert jogar([ele, ele, menos, menos, mais, mais], **cedo) == []
-assert jogar([ele, ele] + [menos] * 6) == []                         # ja nao e inicio do jogo
-assert jogar([((1, 14), (4, 15))] * 2 + [((1, 13), (4, 15))] * 6, **cedo) == []  # ha soldados: nao foi o javali
-assert jogar([ele, ele] + [((1, 12), (1, 15))] * 6, **cedo) == []
+cedo, vivo, morto = dict(inicio=300), (0, 0, 80), (0, 1, 80, "javali")
+assert jogar([(vivo, vivo), (morto, vivo), (morto, vivo), (morto, vivo)], **cedo)[0] == [(2, JAVALI)]
+assert jogar([(vivo, vivo), (morto, vivo), (vivo, vivo)], **cedo)[0] == []       # um algarismo mal lido
+assert jogar([(vivo, vivo)] + [((0, 1, 80), vivo)] * 3, **cedo)[0] == []         # matou-o o adversario
+assert jogar([(morto, vivo)] * 3, **cedo)[0] == []                               # quem abre o jogo a meio
+assert jogar([(vivo, vivo)] + [(morto, vivo)] * 3)[0] == []                      # ja nao e inicio do jogo
+
+
+# --- avisos escritos do CaptureAge
+def avisos_escritos(*linhas):
+    """`linhas`: "castelo", "outro" ou "conversao", no tamanho em que os moldes foram tirados."""
+    img = Image.new("RGB", (1920, 1080), (60, 90, 50))
+    for n, tipo in enumerate(linhas):
+        y = 542 + 28 * n
+        img.paste((34, 34, 34), (48, y, 71, y + 23))
+        img.paste(Image.frombytes("L", (18, 18), avisos._CAJADO if tipo == "conversao" else avisos._ESPADAS), (50, y + 2))
+        if tipo == "castelo":
+            for x, dy, v in avisos._PONTOS:
+                img.putpixel((150 + x, y + 1 + dy), (v, v, v))
+    return img
+
+
+assert avisos.ler(avisos_escritos()) == (0, 0)
+assert avisos.ler(avisos_escritos("castelo", "conversao", "outro", "castelo")) == (2, 1)
+assert avisos.ler(avisos_escritos("castelo", "conversao").resize((2560, 1440), Image.BICUBIC)) == (1, 1)
+assert avisos.ler(Image.new("RGB", (2560, 1440), (230, 220, 210))) == (0, 0)
+a = avisos.Avisos()
+visto = [a.ver(avisos_escritos(*linhas)) for linhas in ((), ("castelo",), ("outro", "castelo"), ("castelo", "castelo"), ("conversao",), (), ("conversao",))]
+assert visto == [(False, False), (True, False), (False, False), (True, False), (False, True), (False, False), (False, True)], visto
+
+
+# --- edificios destruidos no minimapa
+def cair(brancos=1., depois=None, lado=(5, 4), faltam=9, antes=30):
+    """Um edificio que esteve la `antes` leituras, piscou e deixou de se ver. Devolve em que leituras caiu."""
+    e, sitio, quedas = edificios.Edificios(), [(100 + x, 50 + y) for x in range(lado[0]) for y in range(lado[1])], []
+    for n in range(antes + faltam):
+        px = dict.fromkeys(sitio, 1) if n < antes else dict.fromkeys(sitio, depois) if depois else {}
+        if e.ver(px, sitio[:round(brancos * len(sitio))] if n == antes - 1 else (), 2 * n):
+            quedas.append(n - antes)
+    return quedas
+
+
+assert cair() == [2]                          # tres leituras sem ele
+assert cair(brancos=.5) == cair(brancos=0) == []  # tropas que se foram embora
+assert cair(faltam=2) == cair(antes=9) == []
+assert cair(depois=2) == cair(depois=minimapa.DESCONHECIDO) == []  # tapado por tropas do outro, ou a piscar
+assert cair(lado=(3, 3)) == cair(lado=(20, 2)) == []  # uma casa, uma parede
 
 
 # --- comida, ouro e idade
@@ -128,12 +212,10 @@ for par in [((45, 393, 3), (34, 445, 3)), ((701, 151, 2), (68, 1207, 4)), ((0, 9
 assert ecras.recursos(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [(None, None, None)] * 2
 
 
-def avisos(leituras, inicio=700, passo=4, quase=None):
+def em_breve(leituras, inicio=700, passo=4, quase=None):
     """`leituras`: [(esquerda, direita)], cada um (comida, ouro, idade)."""
-    m, achados = Momentos(quase), []
-    m.castelos.ver = lambda *a: 0
-    momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
-                                       recursos=staticmethod(lambda e: list(e))))
+    m, achados = partida(quase), []
+    fingir(recursos=lambda e: list(e))
     for n, par in enumerate(leituras):
         achados += [(n, a) for a in m.ver(par, None, {}, {1, 2}, inicio + passo * n, 2 * n)]
     return achados
@@ -141,21 +223,21 @@ def avisos(leituras, inicio=700, passo=4, quase=None):
 
 pobre = (100, 100, 2)
 sobe = [(n, 160, 2) for n in (600, 660, 720, 780, 20, 90, 700, 750)]
-assert avisos([(s, pobre) for s in sobe]) == avisos([(pobre, s) for s in sobe]) == [(2, CASTLE)]  # uma vez so
-assert avisos([(s, s) for s in sobe]) == [(2, CASTLE)]                       # e so para o primeiro
-assert avisos([((700, 150, 2), pobre)] * 5) == avisos([((900, 100, 2), pobre)] * 5) == []  # mais de 700 e de 150
-assert avisos([(pobre, pobre), ((720, 160, 2), pobre), (pobre, pobre)]) == []  # um algarismo mal lido
-assert avisos([(s, (50, 50, 3)) for s in sobe]) == avisos([(pobre, pobre)] + [(s, (50, 50, 3)) for s in sobe[2:4]]) == []                        # o outro ja la esta
-assert avisos([((c, o, None), pobre) for c, o, _ in sobe]) == avisos([((c, o, 1.5), pobre) for c, o, _ in sobe]) == []  # so em Feudal se clica Castle
-assert avisos([(s, (50, 50, 2.5)) for s in sobe]) == []                      # o outro ja clicou
+assert em_breve([(s, pobre) for s in sobe]) == em_breve([(pobre, s) for s in sobe]) == [(2, CASTLE)]  # uma vez so
+assert em_breve([(s, s) for s in sobe]) == [(2, CASTLE)]                       # e so para o primeiro
+assert em_breve([((700, 150, 2), pobre)] * 5) == em_breve([((900, 100, 2), pobre)] * 5) == []  # mais de 700 e de 150
+assert em_breve([(pobre, pobre), ((720, 160, 2), pobre), (pobre, pobre)]) == []  # um algarismo mal lido
+assert em_breve([(s, (50, 50, 3)) for s in sobe]) == em_breve([(pobre, pobre)] + [(s, (50, 50, 3)) for s in sobe[2:4]]) == []                        # o outro ja la esta
+assert em_breve([((c, o, None), pobre) for c, o, _ in sobe]) == em_breve([((c, o, 1.5), pobre) for c, o, _ in sobe]) == []  # so em Feudal se clica Castle
+assert em_breve([(s, (50, 50, 2.5)) for s in sobe]) == []                      # o outro ja clicou
 rico = [(n, 720, 3) for n in (820, 880, 940, 1000)]
-assert avisos([(r, pobre) for r in rico], inicio=1800) == [(2, IMPERIAL)]
-assert avisos([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
-assert avisos([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
-assert avisos([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
-assert avisos([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
+assert em_breve([(r, pobre) for r in rico], inicio=1800) == [(2, IMPERIAL)]
+assert em_breve([(r, (50, 50, 4)) for r in rico], inicio=1800) == []
+assert em_breve([((950, 720, 2), (50, 50, 3))] * 4, inicio=1800) == []         # ainda esta em Feudal
+assert em_breve([((None, 160, 2), pobre) if n == 1 else (s, pobre) for n, s in enumerate(sobe)]) == [(2, CASTLE)]
+assert em_breve([(s, pobre) for s in sobe], quase={CASTLE: dict(comida=770, ouro=150)}) == [(3, CASTLE)]
 # o aviso e para antes do clique
-assert avisos([((650, 160, 2), pobre), ((20, 10, 2.5), pobre), ((650, 100, 2.5), pobre), ((720, 160, 2.5), pobre)]) == []
+assert em_breve([((650, 160, 2), pobre), ((20, 10, 2.5), pobre), ((650, 100, 2.5), pobre), ((720, 160, 2.5), pobre)]) == []
 m = Momentos()
 assert CASTLE not in m.tarde
 
@@ -183,12 +265,9 @@ assert ecras.parados(tabela("1:19", "0:15").resize((1920, 1080), Image.LANCZOS))
 
 def parado(tempo, idade=lambda t: 2, ate=700, passo=6, inicio=200):
     """`tempo(t)`: o que a tabela mostra ao segundo `t` do jogo, para o jogador da direita."""
-    m, achados = Momentos(), []
-    m.castelos.ver = lambda *a: 0
+    m, achados = partida(), []
     for t in range(inicio, ate, passo):
-        momentos.ecras = type("E", (), dict(
-            contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [5, tempo(t)]),
-            recursos=staticmethod(lambda e: [(100, 100, 2), (None, 100, idade(t))])))
+        fingir(parados=lambda e: [5, tempo(t)], recursos=lambda e: [(100, 100, 2), (None, 100, idade(t))])
         achados += [(t, a) for a in m.ver(None, None, {}, {1, 2}, t, t) if a == PARADO]
     return achados
 
@@ -205,46 +284,45 @@ assert parado(lambda t: t - 200, idade=lambda t: 3) == parado(lambda t: t - 200,
 
 # --- primeiro ataque
 def primeiro(px, inicio=300, vezes=3, piscos=((.5, .5, 4),)):
-    m = Momentos()
-    m.castelos.ver = lambda *a: 0
+    m = partida()
     return [a for n in range(vezes) for a in m.ver(None, None, px, {1, 2}, inicio + 6 * n, n, piscos) if a == PRIMEIRO]
 
 
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
-                                   recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
-m = Momentos()
+fingir()
+m = partida()
 assert not m.a_cacar                                                         # sem relogio nao se sabe
-m.castelos.ver = lambda *a: 0
 for relogio, caca in ((300, True), (880, True), (900, False)):
     m.ver(None, None, {}, {1, 2}, relogio, relogio)
     assert m.a_cacar is caca
 dele, meu = {(150, 74): 1, (151, 74): 1}, {(156, 76): 2, (156, 77): 2}
 assert primeiro(dele | meu) == [PRIMEIRO]                                    # uma vez so
 assert primeiro(dele) == primeiro(dele | {(190, 76): 2, (190, 77): 2}) == []  # a cacar
-momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (2, 11)])
+momentos.ecras.contas = lambda e: [(1, 12), (2, 11)]
 assert primeiro(dele | meu) == []                                            # so ha batedores
-momentos.ecras.contas = staticmethod(lambda e: [(1, 12), (4, 13)])
+momentos.ecras.contas = lambda e: [(1, 12), (4, 13)]
 assert primeiro(dele | meu) == [PRIMEIRO]
-momentos.ecras.contas = staticmethod(lambda e: [None, None])
+momentos.ecras.contas = lambda e: [None, None]
 assert primeiro(dele | meu, piscos=()) == primeiro(dele | meu, inicio=900) == []
 
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
-                                   recursos=staticmethod(lambda e: list(e))))
-m = Momentos()
-m.castelos.ver = lambda *a: 0
+fingir(recursos=lambda e: list(e))
+m = partida()
 vistas = []
 for n, idade in enumerate((2, 3, 2, 3, None, 3, 3, None, 2)):  # so conta a segunda leitura seguida, e nao volta atras
     m.ver([(9, 9, idade), (9, 9, 2)], None, {}, {1, 2}, 900 + n, n)
     vistas.append(m.idade)
 assert vistas == [0, 0, 0, 0, 0, 0, 3, 3, 3], vistas
-momentos.ecras = type("E", (), dict(contas=staticmethod(lambda e: [None, None]), mangoneis=staticmethod(lambda e: [False, False]), parados=staticmethod(lambda e: [None, None]),
-                                   recursos=staticmethod(lambda e: [(None, None, None)] * 2)))
+fingir()
 
 # sem relogio, ou com ele parado, nao conclui nada
-m = Momentos()
+m = partida()
 m.castelos.ver = lambda *a: 1
-assert m.ver(ele, None, {}, {1, 2}, None, 0) == [] and m.lidas == [None, None]
-assert m.ver(ele, None, {}, {1, 2}, 900, 0) == [CASTELO] and m.ver(ele, None, {}, {1, 2}, 900, 2) == []
+assert m.ver(None, None, {}, {1, 2}, None, 0) == [] and m.lidas == [None, None]
+assert m.ver(None, None, {}, {1, 2}, 900, 0) == [CASTELO] and m.ver(None, None, {}, {1, 2}, 900, 2) == []
+
+
+m = partida()
+m.avisos.ver, m.edificios.ver = lambda e: (True, True), lambda *a: True
+assert m.ver(None, None, {}, {1, 2}, 900, 0) == [ATACADO, CONVERSAO, EDIFICIO]
 
 
 def pausas(relogios, passo=1.75):
@@ -260,10 +338,9 @@ assert pausas(andar + [1320] * 9 + [1328] + [1320] * 20) == [18]     # um algari
 assert pausas(andar + [1320] * 9 + [1326, 1332, 1338, 1344] + [1350] * 9) == [18, 40]
 assert pausas([0] * 30 + andar) == pausas([None] * 30) == []         # a carregar
 assert pausas(andar + [1320] * 5 + [1326]) == []                     # um soluco
-m = Momentos()
-m.castelos.ver = lambda *a: 0
-ditos = [m.ver(ele, None, {}, {1, 2}, r, n * 2) for n, r in enumerate(andar + [1320] * 6)]
+m = partida()
+ditos = [m.ver(None, None, {}, {1, 2}, r, n * 2) for n, r in enumerate(andar + [1320] * 6)]
 assert ditos[-2:] == [["pausa"], []] and "pausa" not in m.tarde, ditos
-m.ver(ele, None, {}, {1, 2}, 1326, 99)
+m.ver(None, None, {}, {1, 2}, 1326, 99)
 assert "pausa" in m.tarde                                            # ja recomecou: o cao cala-se
 print("ok")

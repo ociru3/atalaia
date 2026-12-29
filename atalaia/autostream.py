@@ -22,9 +22,9 @@ import registo
 import restream
 from camara import CONFIG, PARAR, RAIZ, TERMINAR, Camara, Observador, Terminar, ler_config, log
 from cao import Cao
-from momentos import PAUSA, Momentos
+from momentos import MANGONEL, PAUSA, Momentos
 
-VERSAO = "1.13"
+VERSAO = "1.14"
 
 
 class LiveDesligada(Exception):
@@ -376,13 +376,13 @@ class Realizador(Observador):
         estado[2] = estado[0] + 2 * (self.agora() - estado[1]) >= self.cfg["apoio"]["ate_ao_minuto"] * 60
         self.por_apoio(not estado[2])
 
-    def ver_momentos(self, momentos, px, cores, timeline, notas, piscos=()):
-        """Castelo negado, tiro de mangonel, aldeao morto pelo javali, Castle ou Imperial em breve, primeiro ataque, Town Center parado, pausa. Um erro aqui nunca para a camara."""
+    def ver_momentos(self, momentos, px, cores, timeline, notas, ataques):
+        """Os grandes momentos desta leitura (ver momentos.py). `ataques`: os piscos que a camara viu. Um erro aqui nunca para a camara."""
         if timeline:
             return []  # a barra empurra o minimapa para cima
         try:
             relogio = ecras.relogio(self.ecra, self.cfg["registo"]["relogio"])
-            grandes = momentos.ver(self.ecra, self.mapa_inteiro(), px, cores, relogio, self.agora(), piscos)
+            grandes = momentos.ver(self.ecra, self.mapa_inteiro(), px, cores, relogio, self.agora(), ataques.novos, ataques.brancos)
         except Exception as e:
             if not momentos.avisou:
                 momentos.avisou = True
@@ -392,7 +392,8 @@ class Realizador(Observador):
             log("O jogo parou no ecra, mas foi a internet que falhou.")
             grandes.remove(PAUSA)
         for nome in grandes:
-            log(f"Grande momento: {nome.replace('_', ' ')} aos {relogio // 60}:{relogio % 60:02}.")
+            quantas = f" ({momentos.perdidas} tropas)" if nome == MANGONEL else ""
+            log(f"Grande momento: {nome.replace('_', ' ')}{quantas} aos {relogio // 60}:{relogio % 60:02}.")
             notas.momento(nome, self.ecra)
         return grandes
 
@@ -479,10 +480,12 @@ class Realizador(Observador):
                 return log("Jogo terminado: nada mexe no minimapa.")
 
             decisao = camara.passo(imagens, px, cores)
-            grandes = self.ver_momentos(momentos, px, cores, timeline, notas, camara.ataques.novos) if cao else []
-            notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos, momentos.parados)
+            grandes = self.ver_momentos(momentos, px, cores, timeline, notas, camara.ataques) if cao else []
+            notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos, momentos.parados, momentos.baixas)
             if cao:
-                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, 0 if momentos.a_cacar else camara.ataques.juntos, momentos.tarde)
+                guerra = not momentos.a_cacar  # a caca tambem pisca
+                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, camara.ataques.juntos if guerra else 0, momentos.tarde,
+                        len(camara.ataques.novos) if guerra else 0, momentos.perdidas)
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")
 

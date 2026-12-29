@@ -3,13 +3,16 @@
 Sem ordens, a pagina comenta sozinha. Aqui so se decide quando reage; um erro nunca chega a camara.
 """
 EVENTO = "moe-cao"
-BATALHA = "batalha_grande"
+BATALHA, NA_IMPERIAL, GUERRA = "batalha_grande", "batalha_imperial", "guerra"
 FIM = "fim_jogo"  # a pagina larga o que estiver a dizer ou a cantar
 AVISOS = ("castle_em_breve", "imperial_em_breve", "primeiro_ataque", "tc_parado", "pausa")  # esperam a vez dele em vez de se perderem
-CANTA = ("castelo_negado", "tiro_mangonel", "aldeao_javali")  # a pagina canta 13 s e entretanto nao ouve mais nada
+CANTA = ("castelo_negado", "tiro_mangonel")  # o primeiro da partida: a pagina canta 13 s e entretanto nao ouve mais nada
+GRITO = {"edificio_destruido": "grito", "muitas_baixas": "grito"}  # dois momentos com a mesma reaccao
+VEZES = {"grito": 2, "mangonel_luta": 2}  # por partida
+FOLGA = {"castelo_atacado": 60, "wololo": 30, GUERRA: 180}  # segundos ate se repetir
 FALA = 4  # segundos: a voz dele numa batalha dura 3, e entretanto a pagina nao ouve mais nada
 NOVAS = dict(segundos_entre_momentos=10, segundos_a_cantar=14, segundos_de_aviso=15, segundos_entre_repousos=30,
-             tropas_batalha_grande=30, piscos_batalha=4)  # opcoes que um config.json antigo nao tem
+             tropas_batalha_grande=30, piscos_batalha=4, piscos_guerra=8)  # opcoes que um config.json antigo nao tem
 
 
 class Cao:
@@ -20,47 +23,72 @@ class Cao:
         self.livre_em = 0                # antes disto nao volta a reagir a camara
         self.momento_em = 0              # nem a um grande momento, que passa a frente
         self.repouso, self.repouso_em = None, 0  # a cara que tem quando nada acontece, e quando se lhe disse
-        self.fila = []                   # [(nome, ate quando ainda vem a tempo)]
+        self.fila = []                   # [(nome, ate quando ainda vem a tempo, tropas mortas)]
+        self.ditos = {}                  # {evento: (quantas vezes, quando foi a ultima)}
+        self.cantou = False              # a cancao e uma por partida
         self.ja_reagiu = False           # uma furia por batalha
 
-    def ver(self, modo, momentos=(), contas=(None, None), idade=0, piscos=0, tarde=()):
+    def ver(self, modo, momentos=(), contas=(None, None), idade=0, piscos=0, tarde=(), ataques=0, baixas=0):
         """`modo`: o que a camara esta a seguir (ver `Camara.passo`); `momentos`, `contas`, `idade` e `tarde`: ver `Momentos`.
 
         `piscos`: quantos ataques ha ao mesmo tempo na regiao com mais. A camara contenta-se com menos do que o cao.
+        `ataques`: quantos ha no mapa todo; `baixas`: quantas tropas matou o ultimo tiro de mangonel.
         """
         grande, agora = modo == "batalha grande", self.agora()
-        self._descansar("castle" if idade >= 3 else "normal", agora)
+        self._descansar(dict(repouso="castle" if idade >= 3 else "normal", idade=max(1, idade)), agora)
         if not grande:
             self.ja_reagiu = False
-        self.fila += [(nome, agora + (self.cfg["segundos_de_aviso"] if nome in AVISOS else FALA)) for nome in momentos
-                      if nome not in [n for n, _ in self.fila]]
-        self.fila = [(nome, ate) for nome, ate in self.fila if agora <= ate and nome not in tarde]
+        for nome in momentos:
+            nome = GRITO.get(nome, nome)
+            if nome == "mangonel_luta" and piscos < self.cfg["piscos_batalha"]:
+                continue  # os mangoneis podem estar em casa
+            if nome not in [m[0] for m in self.fila] and self._pode(nome, agora):
+                self.fila.append((nome, agora + (self.cfg["segundos_de_aviso"] if nome in AVISOS else FALA), baixas))
+        self.fila = [m for m in self.fila if agora <= m[1] and m[0] not in tarde]
         self.fila.sort(key=lambda m: m[0] in AVISOS)  # primeiro o que acabou de acontecer
         if agora >= self.momento_em:
             if self.fila:
-                nome = self.fila.pop(0)[0]
-                self.momento_em = agora + self.cfg["segundos_a_cantar" if nome in CANTA else "segundos_entre_momentos"]
-                return self._reagir(dict(evento=nome))
+                nome, _, mortas = self.fila.pop(0)
+                dados, canta = dict(evento=nome), nome in CANTA and not self.cantou
+                if nome in CANTA:
+                    dados["canta"], self.cantou = canta, True
+                if nome == "tiro_mangonel":
+                    dados["baixas"] = mortas
+                self._dito(nome, agora)
+                self.momento_em = agora + self.cfg["segundos_a_cantar" if canta else "segundos_entre_momentos"]
+                return self._reagir(dados)
         if agora < self.livre_em:
             return
+        if ataques >= self.cfg["piscos_guerra"] and self._pode(GUERRA, agora):
+            self.ja_reagiu = True
+            self._dito(GUERRA, agora)
+            self.momento_em = agora + FALA
+            return self._reagir(dict(evento=GUERRA))
         if grande and piscos >= self.cfg["piscos_batalha"] and not self.ja_reagiu:
             self.ja_reagiu = True
             tropas = [c[0] for c in contas if c]
             muitas = len(tropas) == 2 and min(tropas) >= 8 and sum(tropas) >= self.cfg["tropas_batalha_grande"]
             self.momento_em = agora + FALA
-            self._reagir(dict(evento=BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
+            self._reagir(dict(evento=NA_IMPERIAL if idade >= 4 else BATALHA) if muitas else dict(estado="furia", segundos=self.cfg["furia"]))
 
     def fim(self):
         """O jogo acabou: diz GG, sem esperar pela vez."""
         self._reagir(dict(evento=FIM))
 
+    def _pode(self, evento, agora):
+        vezes, ultima = self.ditos.get(evento, (0, None))
+        return vezes < VEZES.get(evento, 999) and (ultima is None or agora - ultima >= FOLGA.get(evento, 0))
+
+    def _dito(self, evento, agora):
+        self.ditos[evento] = self.ditos.get(evento, (0, None))[0] + 1, agora
+
     def _descansar(self, repouso, agora):
-        """Muda a cara de repouso. Repete-a de vez em quando: a pagina pode ter recarregado no OBS."""
+        """Muda a cara de repouso, e diz a idade do jogo: ha frases que so vem em certas idades. Repete-a de vez em quando: a pagina pode ter recarregado no OBS."""
         if repouso == self.repouso and agora < self.repouso_em:
             return
         self.repouso, self.repouso_em = repouso, agora + self.cfg["segundos_entre_repousos"]
         try:
-            self.pedir(dict(repouso=repouso))
+            self.pedir(repouso)
         except Exception:
             self.repouso_em = agora + 300  # sem aviso: a primeira reaccao ja o da
 

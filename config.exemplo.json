@@ -32,6 +32,7 @@
   "cao": {
     "furia": 8,
     "piscos_batalha": 4,
+    "piscos_guerra": 8,
     "segundos_entre_reaccoes": 20,
     "segundos_entre_momentos": 10,
     "segundos_a_cantar": 14,

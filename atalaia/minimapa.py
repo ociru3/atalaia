@@ -221,19 +221,51 @@ def piscos(leituras):
                         (x + dx, y + dy) in vivas for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                     acesos.add((x, y))
                     break
-    out = []
-    while acesos:
-        fila, grupo = [acesos.pop()], []
+    return [(*_meio(m), len(m)) for m in manchas(acesos) if len(m) >= 3]  # um ou dois pixeis soltos podem ser ruido
+
+
+def manchas(pontos):
+    """Junta os pontos que se tocam: uma lista de pontos por mancha."""
+    pontos, out = set(pontos), []
+    while pontos:
+        fila, grupo = [pontos.pop()], []
         while fila:
             x, y = fila.pop()
             grupo.append((x, y))
             for v in [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]:
-                if v in acesos:
-                    acesos.remove(v)
+                if v in pontos:
+                    pontos.remove(v)
                     fila.append(v)
-        if len(grupo) >= 3:  # um ou dois pixeis soltos podem ser ruido
-            out.append((sum(p[0] for p in grupo) / len(grupo), sum(p[1] for p in grupo) / len(grupo), len(grupo)))
+        out.append(grupo)
     return out
+
+
+def _meio(pontos):
+    return sum(p[0] for p in pontos) / len(pontos), sum(p[1] for p in pontos) / len(pontos)
+
+
+class Reliquias:
+    """As reliquias sao quadradinhos sempre brancos. Uma unidade que lhes passe por cima parece um ataque a piscar."""
+
+    LEITURAS, TAMANHO, PERTO = 10, 9, 2.5  # leituras seguidas para se dar por ela; pixeis dela; a que distancia se confunde
+
+    def __init__(self):
+        self.brancos = {}  # {(x, y): em quantas leituras esteve sempre branco}
+
+    def ver(self, leituras):
+        sempre = set.intersection(*(brancos for _, brancos in leituras))
+        # Esquece devagar: uma unidade parada em cima dela tapa-a durante algum tempo
+        self.brancos = {p: n - (p not in sempre) for p, n in self.brancos.items() if n > 1 or p in sempre}
+        for p in sempre:
+            n = self.brancos.get(p, 0) + 1
+            self.brancos[p] = 3 * n if n == self.LEITURAS else min(n, 60)
+
+    def sem_elas(self, piscos_):
+        """Os piscos que nao sao de reliquias. Um maior do que ela e um ataque a serio ali ao lado."""
+        sitios = [_meio(m) for m in manchas(p for p, n in self.brancos.items() if n >= self.LEITURAS)
+                  if 3 <= len(m) <= self.TAMANHO and all(max(e) - min(e) <= 2 for e in zip(*m))]
+        return [p for p in piscos_ if p[2] > self.TAMANHO or not any(
+            abs(p[0] - x) <= self.PERTO and abs(p[1] - y) <= self.PERTO for x, y in sitios)]
 
 
 class Ataques:
@@ -249,6 +281,7 @@ class Ataques:
         self.anteriores = []  # cores das ultimas leituras, para saber o que se mexe
         self.actual, self.desde, self.visitas = None, 0, []
         self.novos, self.regioes = [], []  # ultima leitura, para o registo
+        self.reliquias, self.brancos = Reliquias(), set()  # `brancos`: os da ultima leitura
         self.juntos = 0  # quantos piscos teve ao mesmo tempo a regiao com mais
 
     def _regioes(self, tamanho, vivas):
@@ -271,7 +304,9 @@ class Ataques:
     def ver(self, leituras, tamanho, agora):
         """(ponto, batalha) para onde apontar a camara, ou None se nada pisca."""
         w, h = tamanho
-        novos = self.novos = [(x / w, y / h, n) for x, y, n in piscos(leituras)]
+        self.reliquias.ver(leituras)
+        self.brancos = set().union(*(brancos for _, brancos in leituras))
+        novos = self.novos = [(x / w, y / h, n) for x, y, n in self.reliquias.sem_elas(piscos(leituras))]
         self.vistos = [(t, p) for t, p in self.vistos if agora - t <= self.tolerancia] + ([(agora, novos)] if novos else [])
         vivas = leituras[0][0]
         regioes = self.regioes = self._regioes(tamanho, vivas) if self.vistos else []

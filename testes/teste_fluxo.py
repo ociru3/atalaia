@@ -294,7 +294,7 @@ def pausa(internet):
     antes = autostream.tem_internet, ecras.relogio
     autostream.tem_internet, ecras.relogio = lambda: internet, lambda *a: 1320
     try:
-        return autostream.Realizador.ver_momentos(r, momentos, {}, set(), False, notas)
+        return autostream.Realizador.ver_momentos(r, momentos, {}, set(), False, notas, autostream.minimapa.Ataques())
     finally:
         autostream.tem_internet, ecras.relogio = antes
 
