@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.19 (29/12/2026)
+
+- Os favoritos podem estar numa folha do Google, igual para todos os computadores: basta pôr o link dela numa linha do `favoritos.txt`. É relida no máximo uma vez por minuto, e sem internet vale a última cópia. O `listar.bat` mostra os favoritos que está a usar.
+
 ## 1.18.1 (29/12/2026)
 
 - A 1920x1080 o CaptureAge desenha as letras com menos pixéis do que uma imagem reduzida deixava prever. Os algarismos passam a comparar-se pela forma, e não pelo brilho. A 2560x1440 nada muda.

@@ -57,3 +57,5 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 ## Favoritos
 
 `favoritos.txt`, ao lado de `config.json`, tem um jogador por linha: o nome no jogo, o número do perfil no aoe2companion.com ou o endereço dessa página. As linhas começadas por `#` não contam. Quando há várias contas com o mesmo nome, vale a verificada e depois a que tem mais jogos; o registo diz qual ficou. Na dúvida, use o endereço do perfil.
+
+Para usar a mesma lista em vários computadores, crie uma folha do Google com um jogador por linha na primeira coluna, partilhe-a com "Qualquer pessoa com o link" como leitor e cole o link numa linha do `favoritos.txt` de cada um. O que estiver na folha é visível para quem tiver o link: ponha só nomes de jogadores.

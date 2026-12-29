@@ -969,6 +969,7 @@ def main():
             pedir_sessao(recs)
             return
         if modo == "listar":
+            print("Favoritos: " + (", ".join(favoritos.linhas()) or "nenhum"))
             if cla:
                 do_seu = cla.jogos()
                 print(f"Cla {cfg['cla']['nome']}: " + ("nao respondeu" if do_seu is None else f"{len(cla.membros())} membros, {len(do_seu)} jogos 1v1 ranked"))

@@ -2,6 +2,7 @@
 
 O site pede uso moderado: os membros sao lidos uma vez por live e os jogos so quando ha que escolher.
 """
+import csv
 import json
 import re
 import time
@@ -20,6 +21,14 @@ def buscar(caminho, parametros):
     pedido = urllib.request.Request(API + caminho + "?" + urllib.parse.urlencode(parametros), headers={"User-Agent": f"Atalaia/{VERSAO}"})
     with urllib.request.urlopen(pedido, timeout=15) as r:
         return json.load(r)
+
+
+def ler_folha(numero):
+    """A primeira coluna de uma folha do Google que qualquer pessoa com o link possa ver."""
+    with urllib.request.urlopen(f"https://docs.google.com/spreadsheets/d/{numero}/export?format=csv", timeout=10) as r:
+        if "csv" not in r.headers.get("Content-Type", ""):
+            raise ValueError("a folha nao esta partilhada com quem tem o link")  # o Google responde com a pagina de entrada
+        return [linha[0] for linha in csv.reader(r.read().decode("utf-8-sig").splitlines()) if linha]
 
 
 class Cla:
@@ -73,17 +82,36 @@ class Favoritos(Cla):
     """Os jogadores do ficheiro favoritos.txt. E lido em cada escolha: pode ser mudado com a live no ar.
 
     Uma linha por jogador: o nome no jogo, o numero do perfil no aoe2companion.com ou o endereco dessa pagina.
+    Uma linha com o link de uma folha do Google junta os jogadores que la estiverem.
     """
-    def __init__(self, cfg, ficheiro, avisar=print, **k):
+    DESCANSO = 60  # segundos entre duas leituras da folha
+
+    def __init__(self, cfg, ficheiro, avisar=print, ler_folha=ler_folha, **k):
         super().__init__(cfg, **k)
-        self.ficheiro, self.avisar, self.perfis = ficheiro, avisar, {}
+        self.ficheiro, self.avisar, self.perfis, self.ler_folha = ficheiro, avisar, {}, ler_folha
+        self.copia = ficheiro.with_name("favoritos_folha.txt")  # a ultima folha lida, para quando a internet falhar
+        self.lida, self.estado = None, None
 
     def linhas(self):
-        try:
-            texto = self.ficheiro.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
-            return []
-        return [linha.strip() for linha in texto.splitlines() if linha.strip() and not linha.strip().startswith("#")]
+        juntas = []
+        for linha in _uteis(self.ficheiro):
+            folha = re.search(r"docs\.google\.com/spreadsheets/d/([\w-]+)", linha)
+            juntas += self._da_folha(folha.group(1)) if folha else [linha]
+        return list(dict.fromkeys(juntas))
+
+    def _da_folha(self, numero):
+        if self.lida is None or self.relogio() - self.lida >= self.DESCANSO:
+            self.lida = self.relogio()
+            try:
+                nomes = self.ler_folha(numero)
+                self.copia.write_text("\n".join(nomes), encoding="utf-8")
+                estado = "Favoritos lidos da folha do Google."
+            except (OSError, HTTPException, ValueError, csv.Error) as e:
+                estado = f"Nao consegui ler a folha dos favoritos ({e}); uso a ultima copia."
+            if estado != self.estado:
+                self.avisar(estado)
+                self.estado = estado
+        return _uteis(self.copia)
 
     def membros(self):
         return {self.perfis[n] for n in self.linhas() if self._perfil(n)}
@@ -101,6 +129,14 @@ class Favoritos(Cla):
                 self.avisar(f"Favorito '{nome}': " + (f"{melhor['name']} ({melhor['country']}), perfil {melhor['profileId']}." if melhor
                                                      else "nao encontrei esse nome no aoe2companion.com."))
         return self.perfis[nome]
+
+
+def _uteis(ficheiro):
+    try:
+        texto = ficheiro.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    return [linha.strip() for linha in texto.splitlines() if linha.strip() and not linha.strip().startswith("#")]
 
 
 def _nomes(nome):

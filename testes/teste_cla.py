@@ -85,4 +85,30 @@ assert [e for _, e in f.jogos()] == ["aoe2de://1/30"] and pedidos[-1] == "1" and
 ficheiro.write_text("ana\n2345\nhttps://www.aoe2companion.com/players/6789\nNinguem\n", encoding="utf-8")
 f.jogos(), f.jogos()
 assert pedidos[-1] == "1,2345,6789" and pesquisas == ["ana", "Ninguem"] and "nao encontrei" in avisos[-1], (pedidos, avisos)
+# a lista pode estar numa folha do Google, que se junta ao que estiver no ficheiro
+lista, avisos, relogio, folha = Path(tempfile.mkdtemp()) / "favoritos.txt", [], [1000], [["# Jogador", "Um", " ", "Dois"]]
+
+
+def ler(numero):
+    assert numero == "abc-1_2"
+    if isinstance(folha[0], Exception):
+        raise folha[0]
+    return folha[0]
+
+
+lista.write_text("Tres\nhttps://docs.google.com/spreadsheets/d/abc-1_2/edit?usp=sharing\nUm\n", encoding="utf-8")
+f = cla.Favoritos(CFG, lista, avisos.append, ler_folha=ler, buscar=None, relogio=lambda: relogio[0])
+assert f.linhas() == ["Tres", "Um", "Dois"] and len(avisos) == 1
+folha[0] = ["Quatro"]
+assert f.linhas() == ["Tres", "Um", "Dois"]  # ainda nao passou um minuto
+relogio[0] += 60
+assert f.linhas() == ["Tres", "Quatro", "Um"]
+folha[0] = OSError("sem internet")
+for _ in range(3):
+    relogio[0] += 60
+    assert f.linhas() == ["Tres", "Quatro", "Um"]
+assert len(avisos) == 2 and "ultima copia" in avisos[1]
+f = cla.Favoritos(CFG, lista, avisos.append, ler_folha=ler, buscar=None, relogio=lambda: relogio[0])
+assert f.linhas() == ["Tres", "Quatro", "Um"]  # a copia serve tambem depois de fechar o programa
+
 print("ok")
