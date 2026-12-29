@@ -25,6 +25,7 @@ from cao import CANCAO, Cao
 from chat import Chat
 from chat_live import ChatDaLive, codigo
 from momentos import MANGONEL, PAUSA, Momentos
+from zoom import Zoom
 
 
 class LiveDesligada(Exception):
@@ -45,6 +46,7 @@ class Realizador(Observador):
         self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
         self.directo = False  # ler o minimapa do ecra, mais rapido do que pelo OBS
+        self.zoom = Zoom(cfg["abrir_captureage"]["afastar_zoom"], janelas, self.dormir, log)
         self.travado = -99    # quando se carregou em 2X
         self.obs_mudo = False  # o OBS deixou de responder
         self.feitos = set()
@@ -480,6 +482,10 @@ class Realizador(Observador):
         travagens, barras, barra, comparado = 0, 0, -99, inicio
         dark_age = [None, 0, False, None, inicio]
         self.mostrar_captureage()
+        try:
+            self.zoom.por()
+        except Exception as e:
+            log(f"Nao consegui acertar o zoom do CaptureAge ({e}); sigo com o que estiver.")
         self.directo = None  # escreve no registo como ficou
         self.ler_do_ecra(cores)
         while self.agora() - inicio < fim["minutos_maximos"] * 60:
@@ -550,12 +556,13 @@ class Realizador(Observador):
                     cao.fim()
                 return log("Jogo terminado: nada mexe no minimapa.")
 
-            decisao = camara.passo(imagens, px, cores)
+            decisao = camara.passo(imagens, px, cores, ecras.tropas(self.ecra, cores))
             grandes = self.ver_momentos(momentos, px, cores, timeline, notas, camara.ataques) if cao else []
             notas.decisao(*decisao, self.prova, momentos.lidas, momentos.recursos, momentos.parados, momentos.baixas)
             if cao:
                 guerra = not momentos.a_cacar  # a caca tambem pisca
-                cao.ver(decisao[0], grandes, momentos.lidas, momentos.idade, camara.ataques.juntos if guerra else 0, momentos.tarde,
+                modo = "batalha grande" if camara.ataques.acesa else decisao[0]  # o cao reage aos piscos, haja ou nao muitas tropas
+                cao.ver(modo, grandes, momentos.lidas, momentos.idade, camara.ataques.juntos if guerra else 0, momentos.tarde,
                         len(camara.ataques.novos) if guerra else 0, momentos.perdidas, self.ver_chat(chat, momentos.relogio))
             self.dormir(self.cfg["intervalo_camara"])
         log("Tempo maximo do jogo atingido.")

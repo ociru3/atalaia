@@ -78,6 +78,15 @@ for par in [((0, 3), (1, 26)), ((9, 47), (15, 44)), ((38, 82), (100, 88)), ((67,
     assert ecras.contas(topo(*par).resize((1920, 1080), Image.LANCZOS)) == list(par), par
 errado = topo((9, 47), (15, 44))
 errado.paste((26, 26, 26), ecras._CONTAS[0][2])
+TINTAS = {1: (100, 118, 200), 2: (152, 50, 48), 4: (208, 200, 95), 7: (175, 175, 177), 8: (190, 128, 50)}
+for (a, b), cores in (((1, 2), {1, 2}), ((2, 1), {1, 2}), ((4, 1), {1, 4}), ((2, 7), {2, 7}), ((7, 1), {1, 7}), ((8, 2), {2, 8})):
+    img = topo((20, 60), (18, 70))
+    for x, cor in ((880, a), (1600, b)):
+        img.paste(TINTAS[cor], (x, 66, x + 80, 84))
+        img.paste((230, 230, 230), (x + 20, 70, x + 50, 80))
+    for ecra in (img, img.resize((1920, 1080), Image.LANCZOS)):
+        assert ecras.tropas(ecra, cores) == {a: 20, b: 18}, (a, b)
+assert ecras.tropas(img, None) is ecras.tropas(img, {1}) is ecras.tropas(errado, {1, 2}) is None
 assert ecras.contas(errado) == [None, (15, 44)]
 assert ecras.contas(Image.new("RGB", (2560, 1440), (200, 180, 90))) == [None, None]
 assert ecras.mangoneis(errado) == ecras.trebs_abertas(errado) == [False, False]

@@ -28,6 +28,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `assistente.segundos_depois_de_mexer` | No `iniciar-current.bat`, quantos segundos depois de largar o rato a câmara volta ao assistente |
 | `minimapa` | Onde está o minimapa na janela do CaptureAge |
 | `abrir_captureage` | Programa do CaptureAge, tentativas e esperas ao abrir uma partida |
+| `abrir_captureage.afastar_zoom` | Quantas voltas da roda do rato afastar o mapa quando o zoom do CaptureAge ainda é o de fábrica. Com 0 não mexe. Para escolher outro zoom, acerte-o no CaptureAge e carregue em Shift+Alt+2: o programa usa sempre esse |
 | `favoritos.antes_do_cla` | Favoritos à frente do clã; com `false`, entram só na vez da lista |
 | `apoio.ficheiro` | Vídeo do cartão de apoio. Vazio, ou sem o ficheiro, não há cartão |
 | `apoio.fonte` | Nome da fonte no OBS, na cena do jogo. O programa cria-a se faltar, com o vídeo a 1:1 numa tela de 2560x1440. Se já existir, a posição, o tamanho e o vídeo que tiver no OBS mandam |
@@ -36,7 +37,9 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `intervalo_camara` | Pausa entre leituras do minimapa, em segundos |
 | `ataques.imagens`, `segundos_entre_imagens` | Quantas imagens compara para ver os piscos, e com que intervalo |
 | `ataques.troca` | Segundos até saltar para outro ataque |
-| `ataques.piscos_batalha` | Piscos na mesma região que contam como batalha grande |
+| `ataques.piscos_batalha` | Piscos na mesma região que podem ser uma batalha grande |
+| `ataques.tropas_batalha` | Tropas dos dois jogadores à volta dos piscos para ser uma batalha grande (estimativa). Com 0 bastam os piscos |
+| `ataques.tropas_de_cada_lado` | O mínimo de tropas de cada jogador nessa zona |
 | `ataques.tolerancia` | Segundos que um pisco continua a contar |
 | `tensao` | Tempo máximo numa zona só com movimento, e descanso antes de lá voltar |
 | `registo.jogos_guardados` | Partidas guardadas em `registos/`; as mais antigas são apagadas |

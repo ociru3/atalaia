@@ -129,6 +129,34 @@ assert all(junto(x, 202) and x[1] for x in r[3:43]) and junto(r[-1], 100), r
 r = filmar([GRANDE, [], [], GRANDE, [], [], [], [], []])   # aguenta uma pausa curta nos piscos
 assert all(r[:6]) and r[-1] is None, r
 
+# batalha grande: os piscos so bastam com tropas dos dois lados
+def exercitos(vermelhos, azuis, t, casas=()):
+    """Tres ataques a piscar, e unidades de um lado e do outro que se mexem com `t`."""
+    q = [(180 + 5 * (i % 6) + 2 * t, 84 + 5 * (i // 6), 1, cor) for i, cor in enumerate([VERMELHO] * vermelhos + [AZUL] * azuis)]
+    return [m.ler(mapa(*FIXO, *casas, *q, *[(192 + 9 * k, 100, 3, BRANCO if (i + k) % 2 else VERMELHO) for k in range(3)]), {1, 2})
+            for i in range(5)]
+
+
+def ha_batalha(cenas, tropas, **k):
+    a = m.Ataques(tropas_batalha=15, tropas_de_cada_lado=3, **k)
+    r = [a.ver(exercitos(*c), (307, 151), t * 2, tropas) for t, c in enumerate(cenas)]
+    assert all(r) and all(x[4] for x in a.regioes[:1]) and a.acesa
+    return [x[1] for x in r]
+
+
+MUITAS = {1: 40, 2: 40}
+assert all(ha_batalha([(12, 12, t) for t in range(8)], MUITAS)[2:])
+assert not any(ha_batalha([(12, 12, t) for t in range(8)], {1: 2, 2: 40}))    # aldeoes atacados por dois batedores
+assert not any(ha_batalha([(12, 12, t) for t in range(8)], {1: 7, 2: 7}))     # quase tudo aldeoes
+assert not any(ha_batalha([(24, 0, t) for t in range(8)], MUITAS))            # so um lado
+assert not any(ha_batalha([(3, 3, t) for t in range(8)], MUITAS))             # poucas unidades na zona
+assert all(ha_batalha([(12, 12, t) for t in range(8)], None)[2:])             # sem os numeros do topo, vale o minimapa
+CASAS = [(165 + 12 * i, 108, 8, AZUL) for i in range(5)]
+assert not any(ha_batalha([(12, 0, t, CASAS) for t in range(8)], MUITAS))     # edificios nao sao tropas
+a = m.Ataques(tropas_batalha=15, tropas_de_cada_lado=3)
+r = [a.ver(exercitos(12, 12, t), (307, 151), t * 2, dict.fromkeys((1, 2), n))[1] for t, n in enumerate([9] * 5 + [6] * 5 + [4] * 3)]
+assert r[4:10] == [True] * 6 and not any(r[10:]), r                           # 12 ja nao comecavam uma, mas aguentam a que se segue
+
 # 12. reliquias: uma unidade a passar por cima de uma parece um ataque, mas elas estao sempre la
 def com_reliquia(tapada=False, ataque=None):
     """Uma reliquia; `tapada`: um soldado passa-lhe por cima em duas das cinco imagens."""

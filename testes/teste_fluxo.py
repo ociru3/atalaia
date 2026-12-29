@@ -157,7 +157,7 @@ class Mundo:
         self.avisa_em = None
         self.no_obs = None
         self.jan = SimpleNamespace(programa_da_frente=lambda: "outro.exe", CAPTUREAGE="c", JOGO="j", procurar=lambda n: self.ca_aberto if n == "c" else self.jogo_aberto,
-                                   jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla,
+                                   jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla, atalho=lambda *a: True, rodar=lambda *a: True,
                                    fotografar=self.fotografar, a_frente=lambda n: self.frente if n == "c" else not self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)

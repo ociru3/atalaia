@@ -17,6 +17,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/cla.py` | Partidas a decorrer dos membros do clã |
 | `atalaia/escolha.py` | Regras de escolha da partida e do jogador a seguir |
 | `atalaia/minimapa.py` | Leitura do minimapa: piscos, movimento e bases |
+| `atalaia/zoom.py` | Põe o mapa do CaptureAge sempre no mesmo zoom |
 | `atalaia/ecras.py` | Reconhece os ecrãs do jogo, o resultado e a velocidade do CaptureAge |
 | `atalaia/fontes.py` | Ligação ao aoe2recs.com (Chrome) e ao OBS (WebSocket) |
 | `atalaia/ler_jogos.js` | Lê as partidas da página do aoe2recs.com |
@@ -61,7 +62,7 @@ A ligação ao chat do Restream é a que a caixa de chat dele usa, e não está 
 
 Em cada ciclo, de cerca de 2 segundos, o programa tira cinco imagens do minimapa. Um ponto que ora é branco ora tem a cor de um jogador é uma unidade sob ataque.
 
-1. **Batalha grande:** três ou mais piscos na mesma região. Fica lá até deixarem de piscar.
+1. **Batalha grande:** três ou mais piscos na mesma região e, à volta deles, cerca de 15 tropas ao todo e pelo menos 3 de cada jogador. Fica lá até deixar de o ser. As tropas são uma estimativa: conta as unidades que se mexem no minimapa, sem passar das tropas que o CaptureAge mostra no topo para cada jogador, porque no minimapa um aldeão é igual a um soldado.
 2. **Ataque:** vai ao pisco com mais unidades por perto e salta para outro a cada 15 segundos. No início do jogo, a caça também conta.
 3. **Movimento:** sem piscos, procura tropas a mexer perto do adversário. O que está parado é edifício e não prende a câmara.
 4. **Economia:** sem nada disso, percorre as bases do jogador escolhido.

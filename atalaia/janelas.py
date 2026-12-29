@@ -333,6 +333,32 @@ def tecla(codigo):
     u.keybd_event(codigo, fisico, 2, 0)
 
 
+def atalho(titulo, *codigos):
+    """Carrega em varias teclas ao mesmo tempo (a ultima e a que conta), so se a janela estiver a frente."""
+    if not a_frente(titulo):
+        return False
+    for codigo in codigos:
+        u.keybd_event(codigo, u.MapVirtualKeyW(codigo, 0), 0, 0)
+        time.sleep(0.05)
+    for codigo in reversed(codigos):
+        u.keybd_event(codigo, u.MapVirtualKeyW(codigo, 0), 2, 0)
+        time.sleep(0.03)
+    return True
+
+
+def rodar(titulo, fx, fy, voltas):
+    """Roda a roda do rato em (fx, fy), so se a janela estiver a frente. Negativo e para baixo, que afasta o mapa."""
+    if not a_frente(titulo):
+        return False
+    x, y, w, h = _area(titulo)
+    u.SetCursorPos(int(x + fx * w), int(y + fy * h))
+    time.sleep(0.05)
+    for _ in range(abs(voltas)):
+        u.mouse_event(0x0800, 0, 0, 120 if voltas > 0 else -120, 0)
+        time.sleep(0.1)
+    return True
+
+
 def fotografar(titulo):
     """Imagem do que se ve na janela, que tem de estar a frente."""
     x, y, w, h = _area(titulo)

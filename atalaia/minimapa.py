@@ -1,4 +1,5 @@
 """Leitura local do minimapa (sem IA): zonas de tensao e bases de um jogador."""
+import colorsys
 
 # Tom (0..360) de cada cor. O CaptureAge mistura a cor com o terreno: o verde aparece como (96, 210, 30).
 # A agua funda e azul, (54, 87, 180), com o tom entre 204 e 227: o jogador azul comeca logo a seguir.
@@ -31,6 +32,15 @@ def cor_de(r, g, b):
         if a <= tom < z or (a > z and (tom >= a or tom < z)):
             return n
     return None
+
+
+def longe_da_cor(rgb, cor):
+    """De 0 a 180: a que distancia esta um tom do de um jogador, mesmo desmaiado como nos quadros do CaptureAge."""
+    tom, saturacao, _ = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+    if cor == 7 or saturacao < .12:
+        return 0 if cor == 7 and saturacao < .12 else 180
+    a, z = TONS[cor]
+    return abs((tom * 360 - (a + (z if z > a else z + 360)) / 2 + 180) % 360 - 180)
 
 
 def pixeis(img, cores=None):
@@ -271,12 +281,19 @@ class Reliquias:
 class Ataques:
     """Escolhe entre os ataques que piscam no minimapa.
 
-    Uma regiao com varios piscos e uma batalha grande: a camara fica la ate deixarem de piscar.
+    Uma regiao com varios piscos e tropas que cheguem dos dois lados e uma batalha grande: a camara fica la ate deixar de o ser.
     Com piscos pequenos em sitios diferentes, comeca onde ha mais unidades e muda a cada `troca` segundos.
     """
 
-    def __init__(self, troca=15, piscos_batalha=3, tolerancia=6):
+    PIXEIS = 3      # quantos ocupa uma unidade, em media: num exercito tapam-se umas as outras
+    EDIFICIO = 40   # segundos: o que esta parado ha mais tempo do que isto nao conta como unidade
+
+    def __init__(self, troca=15, piscos_batalha=3, tolerancia=6, tropas_batalha=0, tropas_de_cada_lado=0):
         self.troca, self.piscos_batalha, self.tolerancia = troca, piscos_batalha, tolerancia
+        self.tropas_batalha, self.tropas_de_cada_lado = tropas_batalha, tropas_de_cada_lado
+        self.desde_quando = {}  # {(x, y): [cor, quando apareceu, quando se viu]}
+        self.acesa = False      # a regiao onde a camara esta tem piscos de batalha, com ou sem tropas
+        self.em_batalha = None  # onde esta a batalha grande que se segue
         self.vistos = []      # [(hora, [(x, y, pixeis)])] em fraccoes do minimapa
         self.anteriores = []  # cores das ultimas leituras, para saber o que se mexe
         self.actual, self.desde, self.visitas = None, 0, []
@@ -284,7 +301,39 @@ class Ataques:
         self.reliquias, self.brancos = Reliquias(), set()  # `brancos`: os da ultima leitura
         self.juntos = 0  # quantos piscos teve ao mesmo tempo a regiao com mais
 
-    def _regioes(self, tamanho, vivas):
+    def _unidades(self, leituras, tamanho, agora):
+        """[(x, y, cor)] do que apareceu ha pouco: unidades e nao edificios. Um pisco branco nao apaga o que la estava."""
+        vivas, brancos = dict(leituras[0][0]), leituras[0][1]
+        for outras, _ in leituras[1:]:
+            vivas.update((p, c) for p, c in outras.items() if p in brancos and p not in vivas)
+        primeira, velhos = not self.desde_quando, self.desde_quando
+        novos = {p: e for p, e in velhos.items() if agora - e[2] <= self.tolerancia}
+        for p in self.brancos & velhos.keys():
+            novos[p] = [*velhos[p][:2], agora]
+        for p, cor in vivas.items():
+            e = novos.get(p)
+            novos[p] = [cor, e[1] if e and e[0] == cor else -self.EDIFICIO if primeira else agora, agora]
+        self.desde_quando = novos
+        return [(x / tamanho[0], y / tamanho[1], c) for (x, y), c in vivas.items() if agora - novos[x, y][1] < self.EDIFICIO]
+
+    def _tropas(self, unidades, meio, tropas):
+        """Estimativa das tropas dos dois jogadores a volta de `meio`: [as do que tem menos, as do que tem mais].
+
+        No minimapa um aldeao e igual a um soldado: por isso ninguem tem na zona mais tropas do que tem no jogo todo (`tropas`).
+        """
+        conta = {}
+        for x, y, cor in unidades:
+            if _perto((x, y), meio):
+                conta[cor] = conta.get(cor, 0) + 1
+        lados = sorted(min(n / self.PIXEIS, (tropas or {}).get(cor, n)) for cor, n in conta.items())[-2:]
+        return [0] * (2 - len(lados)) + lados
+
+    def _batalha(self, meio, menos, mais):
+        """Ha tropas que cheguem? Uma batalha que ja se segue aguenta com dois tercos, para a camara nao andar a saltar."""
+        parte = 2 / 3 if self.em_batalha and _perto(self.em_batalha, meio) else 1
+        return menos >= parte * self.tropas_de_cada_lado and menos + mais >= parte * self.tropas_batalha
+
+    def _regioes(self, tamanho, vivas, soltas=(), tropas=None):
         w, h = tamanho
         moveis = [(x / w, y / h) for (x, y), c in vivas.items() if any(a.get((x, y)) != c for a in self.anteriores)]
         livres = [p for _, lista in self.vistos for p in lista]
@@ -298,18 +347,26 @@ class Ataques:
             juntos = max(sum(1 for p in lista if _perto(centro_, p)) for _, lista in self.vistos)
             self.juntos = max(self.juntos, juntos)
             unidades = sum(1 for m in moveis if _perto(m, meio)) + sum(p[2] for p in grupo) / len(self.vistos)
-            out.append((juntos >= self.piscos_batalha, unidades, meio))
+            menos, mais = self._tropas(soltas, meio, tropas)
+            acesa = juntos >= self.piscos_batalha
+            out.append((acesa and self._batalha(meio, menos, mais), unidades, meio, round(menos + mais), acesa))
         return sorted(out, reverse=True)
 
-    def ver(self, leituras, tamanho, agora):
-        """(ponto, batalha) para onde apontar a camara, ou None se nada pisca."""
+    def ver(self, leituras, tamanho, agora, tropas=None):
+        """(ponto, batalha) para onde apontar a camara, ou None se nada pisca. `tropas`: {cor: quantas tem no jogo todo}, se se souber."""
+        decisao = self._ver(leituras, tamanho, agora, tropas)
+        self.em_batalha = decisao[0] if decisao and decisao[1] else None
+        self.acesa = any(r[4] and _perto(r[2], decisao[0]) for r in self.regioes) if decisao else False
+        return decisao
+
+    def _ver(self, leituras, tamanho, agora, tropas):
         w, h = tamanho
         self.reliquias.ver(leituras)
         self.brancos = set().union(*(brancos for _, brancos in leituras))
         novos = self.novos = [(x / w, y / h, n) for x, y, n in self.reliquias.sem_elas(piscos(leituras))]
         self.vistos = [(t, p) for t, p in self.vistos if agora - t <= self.tolerancia] + ([(agora, novos)] if novos else [])
-        vivas = leituras[0][0]
-        regioes = self.regioes = self._regioes(tamanho, vivas) if self.vistos else []
+        vivas, soltas = leituras[0][0], self._unidades(leituras, tamanho, agora)
+        regioes = self.regioes = self._regioes(tamanho, vivas, soltas, tropas) if self.vistos else []
         self.anteriores = (self.anteriores + [vivas])[-5:]
         if not regioes:
             self.actual, self.juntos = None, 0

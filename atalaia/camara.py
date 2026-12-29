@@ -10,7 +10,7 @@ from PIL import Image
 
 import minimapa
 
-VERSAO = "1.19"
+VERSAO = "1.20"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
@@ -49,15 +49,17 @@ class Camara:
         self.cor = cor if cor != 7 else None
         self.tensao = minimapa.Tensao(**cfg["tensao"])
         a = cfg["ataques"]
-        self.ataques = minimapa.Ataques(a["troca"], a["piscos_batalha"], a["tolerancia"])
+        self.ataques = minimapa.Ataques(a["troca"], a["piscos_batalha"], a["tolerancia"], a["tropas_batalha"], a["tropas_de_cada_lado"])
         self.economia = minimapa.Economia(cfg["segundos_por_zona_economica"])
+        self.tropas = None
         self.modo, self.ultimo_clique, self.clicado, self.em_combate = None, None, 0, False
 
-    def passo(self, imagens, px, cores):
-        """Uma leitura: `px` sao os pixeis da primeira imagem. Devolve o que o registo precisa de `decisao`."""
+    def passo(self, imagens, px, cores, tropas=None):
+        """Uma leitura: `px` sao os pixeis da primeira imagem; `tropas`: ver `ecras.tropas`. Devolve o que o registo precisa de `decisao`."""
         tamanho = imagens[0].size
+        self.tropas = tropas or self.tropas  # sem leitura, vale a ultima boa
         movimento = self.tensao.ver(imagens[0], self.agora(), px)
-        ataque = self.ataques.ver([minimapa.ler(i, cores) for i in imagens], tamanho, self.agora())
+        ataque = self.ataques.ver([minimapa.ler(i, cores) for i in imagens], tamanho, self.agora(), self.tropas)
         if ataque:
             ponto, novo = ataque[0], "batalha grande" if ataque[1] else "ataque"
         else:

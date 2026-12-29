@@ -66,7 +66,8 @@
     "segundos_ate_refresh": 10,
     "tentativas": 3,
     "segundos_depois_de_espectar": 45,
-    "segundos_depois_da_gravacao": 3
+    "segundos_depois_da_gravacao": 3,
+    "afastar_zoom": 1
   },
   "intervalo_camara": 0.3,
   "ataques": {
@@ -74,7 +75,9 @@
     "segundos_entre_imagens": 0.25,
     "troca": 15,
     "piscos_batalha": 3,
-    "tolerancia": 6
+    "tolerancia": 6,
+    "tropas_batalha": 15,
+    "tropas_de_cada_lado": 3
   },
   "tensao": {
     "max_calmo": 24,

@@ -99,7 +99,7 @@ class Assistente(Observador):
         if not cores:
             return 1
         px = {p: c for p, c in px.items() if c in cores or c == minimapa.DESCONHECIDO}
-        decisao = self.camara.passo(imagens[::-1], px, cores)
+        decisao = self.camara.passo(imagens[::-1], px, cores, ecras.tropas(self.ecra, cores))
         if not self.notas:  # numa pasta a parte: a descricao de uma live retomada nao conta com estes
             self.notas = registo.Registo(dict(jogadores=[dict(nome="assistente")]), "", self.cfg, registo.PASTA / "_assistente")
         self.notas.decisao(*decisao, self.prova)

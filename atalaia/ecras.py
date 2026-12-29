@@ -4,6 +4,8 @@ from typing import NamedTuple, Optional
 
 from PIL import Image, ImageChops, ImageFilter
 
+import minimapa
+
 # ecra: (pontos que tem de ser vermelhos, pontos que nao podem ser, o que fazer para sair)
 CONFIRMAR = "confirmar saida"
 MENU_JOGO = "menu da partida"
@@ -326,6 +328,29 @@ def contas(img):
         certo = None not in (populacao, tropas, aldeoes) and populacao == tropas + aldeoes
         lidas.append((tropas, aldeoes) if certo else None)
     return lidas
+
+
+_ELO = [(880, 66, 960, 84), (1600, 66, 1680, 84)]  # os quadradinhos com o elo, na cor do jogador
+
+
+def tropas(img, cores):
+    """{cor: tropas no jogo todo} dos dois jogadores, ou None se nao se leu bem. `cores`: as dos dois, sem se saber de quem."""
+    lidas = contas(img)
+    if len(cores or ()) != 2 or None in lidas:
+        return None
+    lados = []
+    ex, ey = img.width / 2560, img.height / 1440
+    for x0, y0, x1, y1 in _ELO:
+        dados = img.crop((round(x0 * ex), round(y0 * ey), round(x1 * ex), round(y1 * ey))).convert("RGB").tobytes()
+        px = sorted((dados[k:k + 3] for k in range(0, len(dados), 3)), key=lambda p: max(p) - min(p))
+        px = px[len(px) // 2:]  # os outros sao os algarismos, brancos
+        lados.append([sum(p[c] for p in px) / len(px) for c in range(3)])
+    a, b = cores
+    direito = minimapa.longe_da_cor(lados[0], a) + minimapa.longe_da_cor(lados[1], b)
+    trocado = minimapa.longe_da_cor(lados[0], b) + minimapa.longe_da_cor(lados[1], a)
+    if direito > trocado:
+        a, b = b, a
+    return {a: lidas[0][0], b: lidas[1][0]}
 
 
 # Fila de cima, por jogador: comida, ouro e o brasao com a idade em numeracao romana

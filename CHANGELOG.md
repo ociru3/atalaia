@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.20 (29/12/2026)
+
+- Batalha grande: além dos piscos, a câmara exige agora cerca de 15 tropas na zona e pelo menos 3 de cada jogador. Aldeões atacados por meia dúzia de soldados contam como ataque pequeno, e a câmara volta a alternar entre ataques.
+- Zoom: na primeira partida o programa afasta o mapa do CaptureAge uma volta da roda do rato, guarda esse zoom no próprio CaptureAge e confirma o valor. Em cada partida volta a ele com Alt+2, por isso nunca se vai afastando mais.
+- O registo de cada partida guarda a estimativa de tropas de cada zona.
+
 ## 1.19 (29/12/2026)
 
 - Os favoritos podem estar numa folha do Google, igual para todos os computadores: basta pôr o link dela numa linha do `favoritos.txt`. É relida no máximo uma vez por minuto, e sem internet vale a última cópia. O `listar.bat` mostra os favoritos que está a usar.
