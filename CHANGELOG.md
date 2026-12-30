@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.24 (30/12/2026)
+
+- `terminar-no-fim.bat` e **Ctrl+Alt+F**: a live fecha só depois de acabar o jogo em curso e de passarem as estatísticas, sem escolher outro. Sem nenhum jogo em curso, fecha logo. `terminar.bat` e Ctrl+Alt+T continuam a fechar de imediato.
+
 ## 1.23.1 (30/12/2026)
 
 - Quando o Age of Empires fica preso num ecrã de onde o programa não consegue sair, por exemplo depois de cair a internet, o programa fecha-o e volta a abri-lo, em vez de falhar 5 jogos seguidos e fechar a live. No máximo uma vez em cada 20 minutos.

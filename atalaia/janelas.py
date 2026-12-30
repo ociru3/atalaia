@@ -219,18 +219,20 @@ def retomar():
     _pausa.clear()
 
 
-def vigiar_teclas(ao_terminar=None):
-    """Em qualquer janela: Ctrl+Alt+P pausa e retoma o programa; Ctrl+Alt+T chama `ao_terminar`."""
+def vigiar_teclas(ao_terminar=None, ao_acabar=None):
+    """Em qualquer janela: Ctrl+Alt+P pausa e retoma; Ctrl+Alt+T chama `ao_terminar` e Ctrl+Alt+F `ao_acabar`."""
     def ciclo():
-        antes = antes_t = False
+        antes = antes_t = antes_f = False
         while True:
             juntas = all(u.GetAsyncKeyState(c) < 0 for c in (0x11, 0x12))
-            agora, agora_t = (juntas and u.GetAsyncKeyState(c) < 0 for c in (0x50, 0x54))
+            agora, agora_t, agora_f = (juntas and u.GetAsyncKeyState(c) < 0 for c in (0x50, 0x54, 0x46))
             if agora and not antes:
                 _pausa.clear() if _pausa.is_set() else _pausa.set()
             if agora_t and not antes_t and ao_terminar:
                 ao_terminar()
-            antes, antes_t = agora, agora_t
+            if agora_f and not antes_f and ao_acabar:
+                ao_acabar()
+            antes, antes_t, antes_f = agora, agora_t, agora_f
             time.sleep(0.05)
 
     threading.Thread(target=ciclo, daemon=True).start()

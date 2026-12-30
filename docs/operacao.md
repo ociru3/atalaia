@@ -25,6 +25,8 @@ Para retomar uma live que ficou no ar, corra `iniciar.bat` outra vez e responda 
 
 Isto acontece quando faltam jogos. Para fechar a live quando quiser, faça duplo clique em `terminar.bat` ou carregue em **Ctrl+Alt+T** em qualquer janela, e não mexa no rato até aparecer "Live terminada." O programa pode demorar uns segundos a responder. Se o programa já estiver fechado e a live ainda no ar, `terminar.bat` faz o fecho sozinho; Ctrl+Alt+T só funciona com o programa a correr.
 
+Para deixar acabar o jogo em curso, carregue em **Ctrl+Alt+F** ou use `terminar-no-fim.bat`. O jogo segue até ao fim, passam o resultado e as estatísticas, e só então a live fecha, sem escolher outro jogo. Pode pedi-lo em qualquer altura do jogo e continuar a ver. Se não houver nenhum jogo em curso, a live fecha logo. Se mudar de ideias e quiser fechar já, Ctrl+Alt+T continua a funcionar.
+
 Fechar a janela, Ctrl+C ou criar o ficheiro `parar.txt` param só o programa. A live continua no OBS.
 
 ## Transmitir à mão, com o assistente

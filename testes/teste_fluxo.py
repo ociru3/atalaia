@@ -20,6 +20,7 @@ import registo
 
 registo.PASTA = Path(tempfile.mkdtemp())
 camara.TERMINAR = autostream.TERMINAR = registo.PASTA / "terminar.txt"
+camara.ACABAR = autostream.ACABAR = registo.PASTA / "terminar-no-fim.txt"
 registo.Registo.__init__.__defaults__ = (registo.PASTA,) + registo.Registo.__init__.__defaults__[1:]
 
 P = ["pt", "br"]
@@ -304,6 +305,17 @@ class Mundo:
 
 FIM = ["Stream Ended", "DESCRICAO", "PARAR"]
 CENA, INICIO = "Main Scene NO CAM", "Starting soon"
+
+def pedir_no_fim(m, *quando):
+    """Carrega em Ctrl+Alt+F nesses segundos."""
+    faltam, dormir = list(quando), m.dormir
+    def espera(s):
+        dormir(s)
+        if faltam and m.t >= faltam[0]:
+            faltam.pop(0)
+            autostream.pedir_para_acabar()
+    m.dormir = espera
+    return m
 
 # normal: portugues, depois maior Elo, depois sem jogos
 m = Mundo(lambda t: [ELO, PT] if t < 600 else [ELO] if t < 1500 else []).correr()
@@ -634,9 +646,12 @@ assert m.accoes[-1] == "PARAR" and len(m.abertos) == 8, (m.abertos, m.accoes)
 
 # o CaptureAge mostra o resultado: 5 s em cada ecra das estatisticas, volta ao mapa e passa ao jogo seguinte.
 # As estatisticas deixam ligada a barra de timeline, que se desliga antes do jogo seguinte.
+# `acaba`: pediu para terminar no fim deste jogo; as estatisticas passam na mesma e nao ha jogo seguinte
 # `abre`: em que clique o botao Statistics funciona, ou 0 se nunca; `fecha`: quantos cliques em "Return to Map" se perdem
-for abre, perdidos in ((1, 0), (2, 1), (1, 4), (0, 0)):
+for abre, perdidos, acaba in ((1, 0, False), (2, 1, False), (1, 4, False), (0, 0, False), (1, 0, True)):
     m = Mundo(lambda t: [PT, ELO] if t < 1500 else [], duracao=5000)
+    if acaba:
+        pedir_no_fim(m, 300)
     imagem, clicar, visto, aberto, falhas, barra = m.imagem, m.clicar, [], [], [perdidos], []
     def com_resultado(*a, **k):
         img = imagem(*a, **k)
@@ -665,7 +680,7 @@ for abre, perdidos in ((1, 0), (2, 1), (1, 4), (0, 0)):
     m.imagem, m.jan.clicar = com_resultado, nos_botoes
     m.correr()
     nomes = [n for n, _ in visto]
-    assert m.abertos[:2] == ["pt", "elo"] and any("resultado" in l for l in m.log), (m.abertos, m.log)
+    assert (m.abertos == ["pt"] and m.accoes[-3:] == FIM if acaba else m.abertos[:2] == ["pt", "elo"]) and any("resultado" in l for l in m.log), (m.abertos, m.log)
     assert nomes == (["Statistics"] * abre + ["APM", "Society", "Military"] + ["mapa"] * (perdidos + 1) if abre else ["Statistics"] * 3), nomes
     assert not barra and sum("timeline" in l for l in m.log) == bool(abre), m.log
     assert not aberto and any("nao apareceram" in l for l in m.log) is not bool(abre)
@@ -772,6 +787,50 @@ m = pedir(Mundo(lambda t: []), 30).correr()
 assert not {"INICIAR", "DESCRICAO", "PARAR"} & set(m.accoes), m.accoes
 m = pedir(Mundo(lambda t: [PT]), 300).correr(ensaio=True)
 assert m.accoes[-2:] == ["Stream Ended", "PREENCHER"], m.accoes
+
+# terminar-no-fim.bat ou Ctrl+Alt+F: o jogo em curso acaba, passam as estatisticas, e so entao fecha, sem outro jogo
+for quando in ((300,), (300, 320, 500)):
+    m = pedir_no_fim(Mundo(lambda t: [PT] if t < 600 else [ELO], duracao=900), *quando)
+    horas = {}
+    m.cena = lambda n, m=m, h=horas: (h.setdefault(n, m.t), Mundo.cena(m, n))
+    m.correr()
+    assert m.abertos == ["pt"] and m.accoes[-3:] == FIM and horas["Stream Ended"] > 900, (m.abertos, m.accoes, horas)
+    assert sum("Pedido recebido" in l for l in m.log) == 1 and m.log[-1] == "Live terminada.", m.log[-8:]
+    assert not autostream.ACABAR.exists()
+# sem jogo em curso (a espera de jogos): fecha logo
+m = pedir_no_fim(Mundo(lambda t: [PT] if t < 10 else [], duracao=60), 200)
+horas = {}
+m.cena = lambda n: (horas.setdefault(n, m.t), Mundo.cena(m, n))
+m.correr()
+assert m.accoes[-3:] == FIM and horas["Stream Ended"] - 200 < 5, (horas, m.log[-6:])
+# pediu no fim e depois quis fechar ja
+m = pedir(pedir_no_fim(Mundo(lambda t: [PT], duracao=900), 200), 300)
+horas = {}
+m.cena = lambda n: (horas.setdefault(n, m.t), Mundo.cena(m, n))
+m.correr()
+assert m.accoes[-3:] == FIM and horas["Stream Ended"] - 300 < 5 and not autostream.ACABAR.exists(), horas
+# antes de a live comecar: nao a inicia
+m = pedir_no_fim(Mundo(lambda t: []), 30).correr()
+assert not {"INICIAR", "DESCRICAO", "PARAR"} & set(m.accoes), m.accoes
+# num ensaio
+m = pedir_no_fim(Mundo(lambda t: [PT] if t < 600 else [ELO], duracao=900), 300).correr(ensaio=True)
+assert m.abertos == ["pt"] and m.accoes[-2:] == ["Stream Ended", "PREENCHER"], m.accoes
+# o .bat: sem programa nao pede nada; com ele, espera pela resposta; sem resposta, retira o pedido
+class Janelas:
+    def __init__(self, sozinho): self.unico = lambda: sozinho
+for sozinho, resposta, espera in ((True, None, 0), (False, "visto", 4), (False, "fecha", 4), (False, None, 90)):
+    passados, tempo = [], autostream.time.sleep
+    def dormir(s):
+        passados.append(s)
+        if len(passados) == 4 and resposta:
+            autostream.ACABAR.write_text("visto") if resposta == "visto" else autostream.ACABAR.unlink()
+    autostream.time.sleep = dormir
+    try:
+        autostream.acabar_por_fora(Janelas(sozinho))
+    finally:
+        autostream.time.sleep = tempo
+    assert len(passados) == espera and autostream.ACABAR.exists() == (resposta == "visto"), (resposta, passados)
+    autostream.ACABAR.unlink(missing_ok=True)
 
 # terminar.bat com o programa a correr: so deixa o pedido; sem ele, fecha a live a partir dos registos
 class Outro:

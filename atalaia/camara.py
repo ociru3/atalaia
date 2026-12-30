@@ -10,10 +10,11 @@ from PIL import Image
 
 import minimapa
 
-VERSAO = "1.23.1"
+VERSAO = "1.24"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C
+ACABAR = RAIZ / "terminar-no-fim.txt"  # o mesmo, mas so depois do jogo em curso e das estatisticas
 TERMINAR = RAIZ / "terminar.txt"  # criar este ficheiro fecha a live como se os jogos tivessem acabado
 
 

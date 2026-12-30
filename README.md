@@ -39,6 +39,7 @@ O `config.json` é criado a partir de `config.exemplo.json` na primeira utiliza�
 | --- | --- |
 | `iniciar.bat` | Live a sério |
 | `terminar.bat` | Fecha a live: cena de fim, descrição com os jogos, e só depois pára |
+| `terminar-no-fim.bat` | O mesmo, mas deixa acabar o jogo em curso e mostra as estatísticas antes de fechar |
 | `iniciar-current.bat` | Assistente para quem transmite à mão: só move a câmara no jogo que já está aberto |
 | `ensaio.bat` | Tudo menos a transmissão; pára ao fim de 2 partidas |
 | `listar.bat` | Mostra as partidas e qual seria escolhida |
@@ -46,7 +47,7 @@ O `config.json` é criado a partir de `config.exemplo.json` na primeira utiliza�
 | `calibrar_painel.bat` | Grava onde ficam os campos do Restream no OBS |
 | `noite.bat` | Corre ensaios seguidos, sem ninguém ao PC |
 
-Durante a live, **Ctrl+Alt+P** pausa e retoma o programa para poder usar o PC, e **Ctrl+Alt+T** fecha a live. Fechar o programa não pára a live no OBS.
+Durante a live, **Ctrl+Alt+P** pausa e retoma o programa para poder usar o PC, e **Ctrl+Alt+T** fecha a live logo e **Ctrl+Alt+F** fecha-a no fim do jogo em curso, depois das estatísticas. Fechar o programa não pára a live no OBS.
 
 ## Documentação
 

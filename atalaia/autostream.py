@@ -5,6 +5,7 @@
   python atalaia/autostream.py listar    mostrar os jogos e qual seria escolhido
   python atalaia/autostream.py ensaio    correr tudo sem iniciar nem parar a live
   python atalaia/autostream.py terminar  fechar a live: cena de fim, descricao e so depois parar
+  python atalaia/autostream.py terminar-no-fim  o mesmo, mas so depois do jogo em curso e das estatisticas
   python atalaia/autostream.py           correr a serio
 """
 import json
@@ -21,7 +22,7 @@ import minimapa
 import nome_live
 import registo
 import restream
-from camara import CONFIG, PARAR, RAIZ, TERMINAR, VERSAO, Camara, Observador, Terminar, ler_config, log
+from camara import ACABAR, CONFIG, PARAR, RAIZ, TERMINAR, VERSAO, Camara, Observador, Terminar, ler_config, log
 from cao import CANCAO, NOVAS, Cao
 from chat import Chat
 from chat_live import ChatDaLive, codigo
@@ -35,6 +36,7 @@ class LiveDesligada(Exception):
 
 class Realizador(Observador):
     aceita_terminar = True
+    em_jogo = False  # ha um jogo no ecra, desde que abriu ate ao fim das estatisticas
 
     def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None):
         super().__init__(cfg, janelas, dormir, agora)
@@ -623,6 +625,7 @@ class Realizador(Observador):
 
     def terminar(self):
         self.aceita_terminar = False  # ja esta a fechar: outro pedido nao pode interromper o fecho
+        ACABAR.unlink(missing_ok=True)
         try:
             self._terminar()
         finally:
@@ -853,6 +856,20 @@ class Realizador(Observador):
         except Exception as e:
             log(f"Nao consegui recuperar os jogos anteriores desta live: {e}")
 
+    def ver_pedidos(self):
+        super().ver_pedidos()
+        if not self.aceita_terminar or not ACABAR.exists():
+            return
+        if not self.em_jogo:
+            raise Terminar
+        try:
+            if ACABAR.read_text() == "visto":
+                return
+            ACABAR.write_text("visto")  # para o terminar-no-fim.bat saber que o pedido chegou
+        except OSError:
+            return  # estava a ser escrito: ve-se na espera seguinte
+        log("Pedido recebido: fecho a live quando este jogo acabar, depois das estatisticas.")
+
     def fechar_live(self):
         """O fecho pedido pela pessoa. A live pode ter sido retomada e ainda nao haver jogo escolhido."""
         try:
@@ -869,6 +886,7 @@ class Realizador(Observador):
             try:
                 if self.no_ar and not self.obs.em_directo():
                     raise LiveDesligada
+                self.ver_pedidos()
                 estado, jogo, alvo = self.proximo()
                 if estado == "vazio":
                     vazias += 1
@@ -897,6 +915,7 @@ class Realizador(Observador):
                     if nao_abriu >= lim["nao_abriu"]:
                         return self.terminar()
                     continue
+                self.em_jogo = True
                 self.feitos.add(alvo)
                 nao_abriu = 0
                 ja_la_estava = self.obs.cena_actual() == self.cfg["obs"]["cena_jogo"]
@@ -907,6 +926,7 @@ class Realizador(Observador):
                 self.contar(jogo)
                 registo.live_continua()
                 self.acompanhar(jogo, alvo)
+                self.em_jogo = False
                 erros = 0
                 if lim["jogos_maximos"] and len(self.historico) >= lim["jogos_maximos"]:
                     log(f"Chegou ao maximo de {lim['jogos_maximos']} jogos.")
@@ -920,6 +940,7 @@ class Realizador(Observador):
                 return log("A live foi parada no OBS; o programa termina aqui.")
             except Exception as e:
                 erros += 1
+                self.em_jogo = False
                 log(f"Erro ({erros}/{lim['erros']}): {e}")
                 if erros >= lim["erros"]:
                     return self.terminar()
@@ -953,6 +974,33 @@ def pedir_para_terminar():
         TERMINAR.write_text("")
     except OSError as e:
         log(f"Nao consegui pedir para terminar: {e}")
+
+
+def pedir_para_acabar():
+    try:
+        if not ACABAR.exists():
+            ACABAR.write_text("")
+    except OSError as e:
+        log(f"Nao consegui pedir para terminar no fim do jogo: {e}")
+
+
+def acabar_por_fora(janelas):
+    """terminar-no-fim.bat: pede ao programa que feche a live depois do jogo em curso. Sem ele, nao toca na live."""
+    if janelas.unico():
+        return print("O programa nao esta a correr. Para fechar ja a live, use o terminar.bat.")
+    pedir_para_acabar()
+    print("Pedi ao programa para terminar a live no fim deste jogo...")
+    for _ in range(90):
+        time.sleep(1)
+        try:
+            if ACABAR.read_text() == "visto":
+                return print("Combinado: o jogo segue ate ao fim, mostro as estatisticas e so depois fecho a live.")
+        except FileNotFoundError:
+            return print("Nao ha nenhum jogo em curso: o programa esta a fechar a live.")
+        except OSError:
+            pass  # o programa esta a escrever nele
+    ACABAR.unlink(missing_ok=True)
+    print("O programa nao respondeu. Se ja estava a fechar a live, espere; se e o iniciar-current, a live fecha-se no OBS.")
 
 
 def terminar_por_fora(cfg, janelas, fontes):
@@ -1004,7 +1052,7 @@ def main():
     sys.stdout.reconfigure(errors="replace")  # nomes em chines, etc.
     cfg = ler_config()
     modo = sys.argv[1] if len(sys.argv) > 1 else "live"
-    if modo not in ("entrar", "painel", "listar", "ensaio", "terminar", "live"):
+    if modo not in ("entrar", "painel", "listar", "ensaio", "terminar", "terminar-no-fim", "live"):
         sys.exit(__doc__)
 
     if modo == "painel":
@@ -1019,6 +1067,8 @@ def main():
         return
     if modo == "terminar":
         return terminar_por_fora(cfg, janelas, fontes)
+    if modo == "terminar-no-fim":
+        return acabar_por_fora(janelas)
 
     cla = clas.Cla(cfg["cla"]) if cfg.get("cla", {}).get("nome") else None
     favoritos = clas.Favoritos(cfg["cla"], RAIZ / "favoritos.txt", log)
@@ -1084,9 +1134,11 @@ def main():
                     log("Ninguem respondeu: comeco a live com o nome anterior. O novo entra com a descricao, no fim.")
         PARAR.unlink(missing_ok=True)
         TERMINAR.unlink(missing_ok=True)
+        ACABAR.unlink(missing_ok=True)
         janelas.manter_acordado()
-        janelas.vigiar_teclas(pedir_para_terminar)
-        print("Para usar o PC: Ctrl+Alt+P pausa e retoma. Para fechar a live: Ctrl+Alt+T ou terminar.bat.")
+        janelas.vigiar_teclas(pedir_para_terminar, pedir_para_acabar)
+        print("Para usar o PC: Ctrl+Alt+P pausa e retoma. Para fechar ja a live: Ctrl+Alt+T ou terminar.bat.")
+        print("Para a fechar so no fim do jogo em curso, com as estatisticas: Ctrl+Alt+F ou terminar-no-fim.bat.")
         apoio = preparar_apoio(cfg["apoio"], obs)
         try:
             obs.silenciar()
