@@ -162,18 +162,18 @@ class Mundo:
         self.vivo, self.accoes, self.abertos, self.cliques, self.log = False, [], [], [], []
         self.a_parar, self.inicio_live, self.maximo = None, 0, 0
         self.jogo, self.desde, self.trazidos, self.ca_aberto, self.programas = 0, 0, 0, True, []
-        self.ecra, self.preso = ecras.MENU, False
+        self.ecra, self.preso, self.a_arrancar = ecras.MENU, False, False
         self.jogo_aberto, self.ignora = True, 0  # ignora: quantas vezes o link nao faz nada
         self.mortas, self.demora = (), 0  # partidas que ja acabaram, e quanto o jogo demora a dizer
         self.avisa_em = None
         self.no_obs = None
         self.jan = SimpleNamespace(programa_da_frente=lambda: "outro.exe", CAPTUREAGE="c", JOGO="j", procurar=lambda n: self.ca_aberto if n == "c" else self.jogo_aberto,
-                                   jogo_a_correr=lambda: self.jogo_aberto, tecla=self.tecla, atalho=lambda *a: True, rodar=lambda *a: True,
+                                   jogo_a_correr=lambda: self.jogo_aberto, fechar_jogo=self.fechar_jogo, tecla=self.tecla, atalho=lambda *a: True, rodar=lambda *a: True,
                                    fotografar=self.fotografar, a_frente=lambda n: self.frente if n == "c" else not self.frente,
                                    em_pausa=lambda: self.pausado(), retomar=self.retomar, trazer=self.trazer,
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
         self.adiantados, self.reaccoes, self.repousos = 0, [], []
-        self.rodapes = []
+        self.rodapes, self.fechos, self.fecha, self.arranca = [], [], True, ecras.MENU
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -204,6 +204,9 @@ class Mundo:
             self.ca_aberto = True
             return
         self.abertos.append(alvo[11:])
+        if self.a_arrancar:  # o link so abriu o programa
+            self.jogo_aberto, self.ecra, self.a_arrancar = True, self.arranca, False
+            return
         if self.ignora:
             self.ignora -= 1
             return
@@ -220,6 +223,12 @@ class Mundo:
         self.trazidos += n == "c"
         self.frente = n == "c"  # so uma janela pode estar a frente
         return True
+
+    def fechar_jogo(self):
+        self.fechos.append(self.t)
+        if self.fecha:
+            self.jogo_aberto, self.preso, self.a_arrancar = False, False, True
+        return self.fecha
 
     def tecla(self, codigo):
         if self.ecra == ecras.OUTRO and not self.preso:
@@ -716,9 +725,26 @@ m.correr()
 assert len(travou) == 1 and antes_da_cena == [True] and m.accoes[-3:] == FIM, travou
 # nao consegue sair: desiste sem clicar as cegas e sem comecar a live
 m = Mundo(lambda t: [PT, ELO])
-m.ecra, m.preso = ecras.OUTRO, True
+m.ecra, m.preso, m.fecha = ecras.OUTRO, True, False
 m.correr()
+assert len(m.fechos) == 1, m.fechos  # nao anda a tentar fecha-lo em ciclo
 assert m.abertos == [] and CENA not in m.accoes and m.accoes[-1] == "PARAR" and any("menu principal" in l for l in m.log), m.log
+
+# o jogo fica preso a meio da live (caiu a internet a 30/12): fecha-o, abre-o de novo e a live continua
+def prender(arranca):
+    m = Mundo(lambda t: [PT] if t < 600 else [ELO] if t < 2600 else [], duracao=700)
+    m.arranca, passo = arranca, m.dormir
+    def dormir(s):
+        passo(s)
+        if m.t > 500 and not m.fechos:
+            m.ecra, m.preso = ecras.OUTRO, True
+    m.dormir = dormir
+    return m.correr()
+m = prender(ecras.MENU)
+assert len(m.fechos) == 1 and m.abertos == ["pt", "elo", "elo"] and m.accoes[-3:] == FIM, (m.abertos, m.log[-12:])
+assert any("voltou ao menu principal" in l for l in m.log) and m.jogo == 2
+m = prender(ecras.OUTRO)  # parado na apresentacao: o Esc tira-o de la
+assert len(m.fechos) == 1 and m.jogo == 2 and m.accoes[-3:] == FIM, m.log[-12:]
 
 # terminar.bat ou Ctrl+Alt+T: fecha a live com cena, descricao e so depois para; a meio de um jogo, sem jogos ou em pausa
 def pedir(m, quando, vezes=(0,)):

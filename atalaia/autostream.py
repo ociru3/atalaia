@@ -52,6 +52,7 @@ class Realizador(Observador):
         self.obs_mudo = False  # o OBS deixou de responder
         self.feitos = set()
         self.sem_partida = False  # o jogo respondeu que a partida ja nao existe
+        self.reiniciado = -9999  # quando se fechou e abriu o Age of Empires
         self.falhas = {}      # endereco -> vezes que nao abriu
         self.enderecos = {}   # id do jogo -> endereco
         self.no_ar = self.comecou = False
@@ -249,6 +250,42 @@ class Realizador(Observador):
         log(f"Nao consegui voltar ao menu principal do jogo (ecra: {visto}).")
         return False
 
+    def reiniciar_jogo(self, alvo):
+        """O jogo ficou num ecra de onde nao se sai (aconteceu depois de cair a internet): fecha-o e abre-o de novo.
+
+        O link da partida tambem abre o jogo. True quando ele chegou ao menu principal ou entrou logo na partida.
+        """
+        if self.agora() - self.reiniciado < 1200:
+            return False  # ha pouco nao resolveu: nao anda a fechar o jogo em ciclo
+        self.reiniciado, inicio = self.agora(), time.time()
+        log("Fecho o Age of Empires e abro-o de novo.")
+        if not self.jan.fechar_jogo():
+            log("O Age of Empires nao fechou.")
+            return False
+        self.dormir(5)
+        self.abrir(alvo)
+        limite, seguidas, vez = self.agora() + 300, 0, 0
+        while self.agora() < limite:
+            self.dormir(3)
+            if registo.gravacoes(self.cfg["registo"]["gravacoes"], inicio):
+                return True
+            visto = self.ecra_do_jogo() if self.jan.procurar(self.jan.JOGO) else None
+            seguidas = seguidas + 1 if visto == ecras.MENU else 0
+            if seguidas == 2:
+                log("O Age of Empires voltou ao menu principal.")
+                return True
+            if visto == ecras.MENU_JOGO:
+                return True  # o Esc abriu o menu da partida: ja la esta dentro
+            if visto == ecras.AVISO:
+                self.fechar_aviso()
+            elif visto == ecras.OUTRO:
+                vez += 1
+                if vez % 5 == 0:
+                    self.jan.tecla(0x1B)  # Esc: passa a apresentacao, se la estiver parado
+        self.guardar_foto()
+        log("O Age of Empires abriu, mas nao chegou ao menu principal em 5 minutos.")
+        return False
+
     def abrir_jogo(self, jogo, alvo):
         """Abre o jogo e espera ate o CaptureAge mostrar um minimapa diferente do anterior."""
         cores = cores_do_jogo(jogo)
@@ -265,7 +302,7 @@ class Realizador(Observador):
         self.sem_partida = False
         avisos = 0
         for tentativa in range(1, ca["tentativas"] + 1):
-            if not self.voltar_ao_menu():
+            if not self.voltar_ao_menu() and not self.reiniciar_jogo(alvo):
                 return False
             if tentativa > 1:
                 self.recs.jogos(recarregar=True)

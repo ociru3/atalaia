@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.23.1 (30/12/2026)
+
+- Quando o Age of Empires fica preso num ecrã de onde o programa não consegue sair, por exemplo depois de cair a internet, o programa fecha-o e volta a abri-lo, em vez de falhar 5 jogos seguidos e fechar a live. No máximo uma vez em cada 20 minutos.
+
 ## 1.23 (29/12/2026)
 
 - A câmara acompanha melhor uma batalha que se desloca: aponta aos piscos mais recentes, em vez da média dos últimos 6 segundos, e volta a centrar-se a partir de metade do desvio que antes tolerava, ao fim de 3 segundos.

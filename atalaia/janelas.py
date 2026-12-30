@@ -143,6 +143,18 @@ def jogo_a_correr():
     return b"aoe2de" in r.stdout.lower()
 
 
+def fechar_jogo():
+    """Fecha o Age of Empires: primeiro a bem, depois a forca. True se ja nao esta a correr."""
+    for forca in ([], ["/f"]):
+        subprocess.run(["taskkill", "/im", "AoE2DE_s.exe", *forca], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        limite = time.monotonic() + 10
+        while time.monotonic() < limite:
+            if not jogo_a_correr():
+                return True
+            time.sleep(1)
+    return False
+
+
 def a_frente(titulo):
     h = procurar(titulo)
     return bool(h) and h == u.GetForegroundWindow()
