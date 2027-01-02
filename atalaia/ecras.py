@@ -362,7 +362,13 @@ _ELO = [(880, 66, 960, 84), (1600, 66, 1680, 84)]  # os quadradinhos com o elo, 
 def tropas(img, cores):
     """{cor: tropas no jogo todo} dos dois jogadores, ou None se nao se leu bem. `cores`: as dos dois, sem se saber de quem."""
     lidas = contas(img)
-    if len(cores or ()) != 2 or None in lidas:
+    lados = lados_de(img, cores)
+    return None if not lados or None in lidas else {cor: lida[0] for cor, lida in zip(lados, lidas)}
+
+
+def lados_de(img, cores):
+    """(cor do jogador da esquerda, cor do da direita), ou None se nao se sabem as duas."""
+    if len(cores or ()) != 2 or None in cores:
         return None
     lados = []
     ex, ey = img.width / 2560, img.height / 1440
@@ -376,7 +382,7 @@ def tropas(img, cores):
     trocado = minimapa.longe_da_cor(lados[0], b) + minimapa.longe_da_cor(lados[1], a)
     if direito > trocado:
         a, b = b, a
-    return {a: lidas[0][0], b: lidas[1][0]}
+    return a, b
 
 
 # Fila de cima, por jogador: comida, ouro e o brasao com a idade em numeracao romana

@@ -184,6 +184,7 @@ class Mundo:
                                    clicar=self.clicar, segundos_sem_uso=lambda: self.t - self.uso)
         self.adiantados, self.reaccoes, self.repousos = 0, [], []
         self.rodapes, self.fechos, self.fecha, self.arranca = [], [], True, ecras.MENU
+        self.confrontos, self.tem_h2h = [], True  # quando passou o cartao head to head
         self.cartao = []  # quando o cartao de apoio foi mostrado e escondido
         self.pausado, self.uso, self.do_ecra = lambda: False, 0, 0
 
@@ -275,6 +276,11 @@ class Mundo:
     def correr_rodape(self, nome):
         assert nome == "MOE Rodape"
         self.rodapes.append(self.t)
+
+    def confronto(self, fonte, dados):
+        assert fonte == "MOE H2H" and not (self.cartao and self.cartao[-1][0])  # nunca com o cartao de apoio no ecra
+        self.confrontos.append((self.t, dados))
+        return self.tem_h2h
 
     def a_religar(self): return False
     def atraso(self): return 20
@@ -459,6 +465,57 @@ for segundo, cartao in ((210, [True, False, True, False, True]), (900, [True, Fa
     assert m.abertos == ["pt", "elo"] and [v for v, _ in m.cartao] == cartao, (segundo, m.cartao, m.log)
     if segundo != 210:
         assert m.cartao[3][1] - m.desde < 95, (segundo, m.cartao, m.desde)
+# o cartao head to head: aos 5 minutos do relogio, uma vez por jogo, com o de apoio fora do ecra; a fala do cao vai com ele
+class Busca:
+    """Os numeros chegam `demora` segundos depois de o jogo ser escolhido."""
+    todas, demora, erro = [], 20, None
+    def __init__(self, partida, estilos, jogos):
+        assert jogos == 20
+        self.partida, self.parada, self.desde = partida, False, None
+        Busca.todas.append(self)
+    def comecar(self):
+        self.desde = m.t
+        return self
+    def parar(self): self.parada = True
+    def cores(self): return [1, 2]
+    def resumo(self): return "20 de A e 20 de B"
+    def cartao(self, esquerda):
+        if self.erro == "estraga":
+            raise ValueError("estragado")
+        p = lambda n: dict(nome=n, estilo=None)
+        return dict(a=p("A"), b=p("B"), vitorias=[3, 2]) if m.t - self.desde >= self.demora else None
+verdadeiro, autostream.confronto.Confronto = autostream.confronto.Confronto, Busca
+for demora, comeca, fonte, erro, quando in ((20, 0, True, None, 90), (200, 0, True, None, 140), (9999, 0, True, None, None), (20, 900, True, None, None),
+                                             (20, 0, False, None, 90), (20, 0, True, "estraga", None)):
+    Busca.todas, Busca.demora, Busca.erro = [], demora, erro
+    jogos = ["pt", "elo"] if demora == 20 and quando and fonte else ["pt"]  # dois jogos so no caso normal: demora
+    m = Mundo(lambda t: [PT, ELO][:len(jogos)] if t < 750 * len(jogos) else [])
+    m.tem_h2h = fonte
+    ecras.relogio = lambda img, area: int(comeca + 2 * (m.t - m.desde))
+    m.correr(apoio="Apoio QR", estilos=object())
+    ecras.relogio = ler
+    assert m.abertos == jogos and m.accoes[-3:] == FIM and [b.partida for b in Busca.todas] == jogos and all(b.parada for b in Busca.todas), (demora, comeca, m.abertos, m.accoes[-4:], [b.partida for b in Busca.todas], m.log[:25])
+    assert len(m.confrontos) == (len(jogos) if quando else 0), (m.confrontos, m.log)
+    vezes = m.reaccoes.count("head_to_head")
+    assert vezes == (len(jogos) if quando and fonte else 0), m.reaccoes
+    assert sum("ead to head" in l for l in m.log) == len(jogos), m.log
+    if quando:
+        t = m.confrontos[0][0]
+        assert abs(t - m.cartao[0][1] - quando) < 30 and t <= m.cartao[1][1] + 1, (t, m.cartao)  # aos 5 minutos a 2X, ou quando os numeros chegam
+        assert [v for v, _ in m.cartao[:4]] == [True, False, True, False] and (11 <= m.cartao[2][1] - t < 25 or not fonte), (t, m.cartao)
+        assert m.rodapes == [x for v, x in m.cartao if v]
+# sem o cartao de apoio, sem o cao e com a busca a rebentar
+Busca.todas, Busca.demora, Busca.erro = [], 20, None
+m = Mundo(lambda t: [PT] if t < 600 else [])
+ecras.relogio = lambda img, area: int(2 * (m.t - m.desde))
+m.correr(estilos=object())
+assert len(m.confrontos) == 1 and not m.cartao
+autostream.confronto.Confronto = None
+m = Mundo(lambda t: [PT] if t < 600 else [])
+m.correr(estilos=object())
+ecras.relogio = ler
+assert m.abertos == ["pt"] and not m.confrontos and any("Nao consegui procurar os numeros" in l for l in m.log) and m.accoes[-3:] == FIM
+autostream.confronto.Confronto = verdadeiro
 # o OBS recusa mostrar o cartao: a live continua sem ele
 m = Mundo(lambda t: [PT, ELO] if t < 1800 else [])
 def recusa(*a): raise RuntimeError("fonte apagada")

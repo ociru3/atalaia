@@ -15,6 +15,7 @@ import sys
 import time
 import traceback
 
+import confronto
 import ecras
 import escolha
 import falas
@@ -38,13 +39,16 @@ class Realizador(Observador):
     aceita_terminar = True
     em_jogo = False  # ha um jogo no ecra, desde que abriu ate ao fim das estatisticas
 
-    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None):
+    def __init__(self, cfg, recs, obs, janelas, abrir, painel, ensaio=False, dormir=time.sleep, agora=time.monotonic, cla=None, favoritos=None, apoio=None, estilos=None):
         super().__init__(cfg, janelas, dormir, agora)
         self.recs, self.obs, self.abrir, self.ensaio = recs, obs, abrir, ensaio
         self.cla, self.cla_seguidos, self.cla_mudo = cla, 0, False  # jogos do cla mostrados de seguida
         self.favoritos, self.favoritos_mudos = favoritos, False
         self.apoio = apoio    # nome da fonte do cartao de apoio no OBS; None: nao ha cartao
         self.apoio_visivel = False
+        self.estilos = estilos  # o que ja se sabe de partidas passadas; None: nao ha cartao head to head
+        self.busca = self.por_mostrar = None  # os numeros deste jogo, a chegar; e os mesmos enquanto o cartao nao passou
+        self.cartao_ate = 0   # ate la esta no ecra o cartao head to head
         self.rodape = cfg["apoio"].get("rodape")  # nome da fonte do rodape no OBS: corre sempre que o cartao aparece
         self.zero = None      # agora() quando a live comecou
         self.foto = self.visto = None  # ultimo ecra do jogo
@@ -421,6 +425,7 @@ class Realizador(Observador):
             self._acompanhar(jogo, notas)
             acabou = True
         finally:
+            self.largar_confronto()
             self.por_apoio(acabou)  # entre jogos fica no ecra, ate ao fim da Dark Age do seguinte
             notas.fechar(self.cfg["registo"]["gravacoes"])
 
@@ -445,13 +450,61 @@ class Realizador(Observador):
                 log(f"Nao consegui correr o rodape ({e}); sigo sem ele.")
                 self.rodape = None
 
-    def apoio_na_dark_age(self, estado):
-        """O cartao aparece no inicio do jogo, enquanto o relogio nao chega ao fim da Dark Age.
+    def buscar_confronto(self, alvo):
+        """Comeca a juntar os numeros dos dois jogadores, a parte: nem a abertura do jogo nem a camara esperam por eles."""
+        self.largar_confronto()
+        if self.estilos is None or not self.cfg["confronto"]["fonte"]:
+            return
+        try:
+            self.busca = self.por_mostrar = confronto.Confronto(alvo.rsplit("/", 1)[-1], self.estilos, self.cfg["confronto"]["jogos"]).comecar()
+        except Exception as e:
+            log(f"Nao consegui procurar os numeros dos jogadores ({e}); sigo sem o cartao head to head.")
+
+    def largar_confronto(self):
+        if self.busca:
+            self.busca.parar()
+        self.busca = self.por_mostrar = None
+
+    def mostrar_confronto(self, relogio, cao, pasta):
+        """O cartao head to head, uma vez por jogo, ao minuto marcado. Espera que o cao se cale e que haja numeros, mas so durante a Dark Age."""
+        cfg = self.cfg["confronto"]
+        if relogio < cfg["ao_minuto"] * 60:
+            return
+        busca = self.por_mostrar
+        if relogio >= cfg["ate_ao_minuto"] * 60:
+            self.por_mostrar = None
+            return log("Sem cartao head to head: " + (f"os numeros nao chegaram a tempo ({type(busca.erro).__name__})." if busca.erro else
+                                                      "o jogo ja ia adiantado, ou os numeros nao chegaram a tempo."))
+        if cao and cao.ocupado():
+            return
+        try:
+            lados = ecras.lados_de(self.ecra, busca.cores())
+            dados = busca.cartao(lados and lados[0])
+            if not dados:
+                return
+            self.por_mostrar = None
+            self.cartao_ate = self.agora() + 11  # a pagina fecha-o ao fim de 10
+            self.por_apoio(False)
+            if not self.obs.confronto(cfg["fonte"], dados):
+                self.cartao_ate = 0
+                return log(f"O OBS nao tem a fonte '{cfg['fonte']}': corra o montar_h2h.bat. Sigo sem o cartao head to head.")
+            if cao:
+                cao.dizer("head_to_head")
+            a, b, v = dados["a"], dados["b"], dados.get("vitorias")
+            log(f"Cartao head to head aos {int(relogio) // 60}:{int(relogio) % 60:02}: {a['nome']} {v[0] if v else '?'} - {v[1] if v else '?'} {b['nome']}"
+                f" ({a['estilo'] or 'sem estilo'}; {b['estilo'] or 'sem estilo'}). Partidas analisadas: {busca.resumo()}.")
+            (pasta / "confronto.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception as e:
+            self.por_mostrar = None
+            log(f"O cartao head to head falhou ({e}); sigo sem ele.")
+
+    def na_dark_age(self, estado, cao, pasta):
+        """Os cartoes do inicio do jogo. O de apoio fica enquanto o relogio nao chega ao fim da Dark Age, menos enquanto passa o head to head.
 
         `estado`: [ultima leitura do relogio, quando foi lida, ja acabou, leitura por confirmar, inicio].
         Precisa de duas leituras seguidas que batam certo; entre leituras conta a 2X.
         """
-        if not self.apoio or estado[2]:
+        if not self.por_mostrar and (not self.apoio or estado[2]):
             return
         lido = ecras.relogio(self.ecra, self.cfg["registo"]["relogio"])
         if lido is not None:
@@ -462,8 +515,11 @@ class Realizador(Observador):
             if self.agora() - estado[4] > 30:
                 self.por_apoio(False)  # vinha do jogo anterior, e sem relogio nao se sabe quando o tirar
             return
-        estado[2] = estado[0] + 2 * (self.agora() - estado[1]) >= self.cfg["apoio"]["ate_ao_minuto"] * 60
-        self.por_apoio(not estado[2])
+        relogio = estado[0] + 2 * (self.agora() - estado[1])
+        if self.por_mostrar:
+            self.mostrar_confronto(relogio, cao, pasta)
+        estado[2] = relogio >= self.cfg["apoio"]["ate_ao_minuto"] * 60
+        self.por_apoio(not estado[2] and self.agora() >= self.cartao_ate)
 
     def ver_momentos(self, momentos, px, cores, timeline, notas, ataques):
         """Os grandes momentos desta leitura (ver momentos.py). `ataques`: os piscos que a camara viu. Um erro aqui nunca para a camara."""
@@ -568,7 +624,7 @@ class Realizador(Observador):
                 self.dormir(10)
                 continue
             com_imagem = self.agora()
-            self.apoio_na_dark_age(dark_age)
+            self.na_dark_age(dark_age, cao, notas.pasta)
             botoes = ecras.vitoria(self.ecra)
             if botoes:
                 self.por_apoio(True)
@@ -626,6 +682,7 @@ class Realizador(Observador):
     def terminar(self):
         self.aceita_terminar = False  # ja esta a fechar: outro pedido nao pode interromper o fecho
         ACABAR.unlink(missing_ok=True)
+        self.largar_confronto()
         try:
             self._terminar()
         finally:
@@ -904,6 +961,7 @@ class Realizador(Observador):
                 vazias = 0
                 log(f"Escolhido: {jogo['id']}" + (" (favorito)" if jogo.get("favorito") else ""))
                 registo.escolha(jogo, self.lista, self.feitos, self.falhas, self.enderecos)
+                self.buscar_confronto(alvo)
                 self.comecar()
                 if not self.abrir_jogo(jogo, alvo):
                     self.falhas[alvo] = self.falhas.get(alvo, 0) + 1
@@ -1143,7 +1201,7 @@ def main():
         try:
             obs.silenciar()
             realizador = Realizador(cfg, recs, obs, janelas, os.startfile, painel, ensaio=modo == "ensaio", cla=cla,
-                                    favoritos=favoritos, apoio=apoio)
+                                    favoritos=favoritos, apoio=apoio, estilos=confronto.Estilos())
             realizador.titulo = None if em_directo else titulo
             if em_directo:
                 realizador.retomar_live()

@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.26 (02/01/2027)
+
+- Cartão head to head: aos 5 minutos do relógio do jogo, durante 10 segundos, com as vitórias de cada um nos confrontos directos, a forma, o Elo, a posição na leaderboard e uma linha de estilo, como "Scout rusher · Castle 21:30". O cão anuncia-o.
+- Os números vêm do aoe2companion.com, sem IA e sem custos. A busca começa quando o jogo é escolhido e corre à parte: a câmara nunca espera por ela. O estilo sai dos últimos 20 jogos de cada jogador; o que não chegar a tempo fica de fora do cartão.
+- O cartão de apoio sai do ecrã enquanto passa o head to head.
+
 ## 1.25 (02/01/2027)
 
 - As lives passam a ter um título fixo, em inglês e com o nome do jogo no início, para serem mais fáceis de encontrar. Muda-se em `nome_da_live`, no `config.json`. A citação de Sun Tzu e a data passam para a descrição.

@@ -62,6 +62,7 @@ Correm sem jogo, OBS nem browser:
 
 ```
 python testes/teste_minimapa.py
+python testes/teste_confronto.py
 python testes/teste_restream.py
 python testes/teste_cla.py
 python testes/teste_apoio.py

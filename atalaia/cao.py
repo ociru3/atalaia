@@ -115,6 +115,15 @@ class Cao:
         """O jogo acabou: diz GG, sem esperar pela vez."""
         self._reagir(dict(evento=FIM))
 
+    def ocupado(self):
+        """A meio de uma fala ou da cancao, a pagina nao ouve mais nada."""
+        return self.agora() < self.calado_em
+
+    def dizer(self, evento):
+        """Uma fala com hora marcada, que nao espera pela vez."""
+        self._reagir(dict(evento=evento))
+        self.calado_em = self.momento_em = max(self.calado_em, self.agora() + FALA + 1)
+
     def _responder(self, chat, agora):
         """Responde ao chat, a frente do resto. So espera que o cao se cale: a meio de uma fala a pagina perdia o pedido."""
         for nome in chat:

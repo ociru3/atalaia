@@ -24,6 +24,7 @@ O programa é um único processo em Python. Não usa serviços pagos nem IA.
 | `atalaia/ler_jogos.js` | Lê as partidas da página do aoe2recs.com |
 | `atalaia/janelas.py` | Janelas, rato, teclado e capturas no Windows |
 | `atalaia/restream.py` | Descrição da live e painel do Restream |
+| `atalaia/confronto.py` | Números do cartão head to head, buscados à parte |
 | `atalaia/nome_live.py` | Título da live e citação do dia |
 | `atalaia/registo.py` | Registo de cada partida e de cada escolha |
 | `atalaia/noite.py` | Ensaios seguidos, sem ninguém ao PC |

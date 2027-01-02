@@ -12,6 +12,7 @@ from playwright.sync_api import Error as ErroBrowser
 from playwright.sync_api import sync_playwright
 
 from cao import EVENTO
+from confronto import EVENTO as H2H
 
 AQUI = Path(__file__).parent
 SILENCIADOS = AQUI.parent / "silenciados.json"
@@ -240,6 +241,13 @@ class OBS:
         """Muda a expressao do cao: `dados` sao o estado e os segundos, ou o evento (ver `cao.py`). Se a fonte nao existir no OBS, a ordem nao faz nada."""
         self._pedir("call_vendor_request", "obs-browser", "emit_event",
                     dict(event_name=EVENTO, event_data=dados))
+
+    def confronto(self, fonte, dados):
+        """Abre o cartao head to head; a pagina fecha-o sozinha. False se a fonte nao existir no OBS."""
+        if fonte not in {f["inputName"] for f in self._pedir("get_input_list").inputs}:
+            return False
+        self._pedir("call_vendor_request", "obs-browser", "emit_event", dict(event_name=H2H, event_data=dados))
+        return True
 
     def pagina_do_cao(self):
         """O ficheiro que a fonte do cao mostra."""

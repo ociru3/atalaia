@@ -31,6 +31,12 @@
     "ate_ao_minuto": 8,
     "rodape": "MOE Rodape"
   },
+  "confronto": {
+    "fonte": "MOE H2H",
+    "ao_minuto": 5,
+    "ate_ao_minuto": 8,
+    "jogos": 20
+  },
   "cao": {
     "furia": 8,
     "piscos_batalha": 4,
