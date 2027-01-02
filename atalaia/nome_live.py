@@ -1,10 +1,11 @@
-"""Nome da live: citacao de Sun Tzu e data. Lista fixa, sem gastar creditos.
+"""Nome da live, sempre o mesmo, e a citacao de Sun Tzu do dia, para a descricao. Lista fixa, sem gastar creditos.
 
 Traduzidas da versao inglesa de Lionel Giles (1910, dominio publico);
 entre parenteses, o capitulo e o paragrafo.
 """
 import datetime
 
+MAXIMO = 100  # letras que o YouTube aceita num titulo
 CITACOES = [
     "Toda a guerra se baseia no engano.",  # I.18
     "Ataca onde ele não está preparado, surge onde não és esperado.",  # I.24
@@ -21,7 +22,15 @@ CITACOES = [
 ]
 
 
-def nome(dia=None):
+def citacao(dia=None):
     """Uma citacao por dia, sem repetir ate acabar a lista."""
     dia = dia or datetime.date.today()
     return f"“{CITACOES[dia.toordinal() % len(CITACOES)]}” Sun Tzu | {dia:%d/%m/%Y}"
+
+
+def preparar(cfg):
+    """Devolve o nome da live e poe a citacao na descricao. Sem `nome_da_live`, a citacao e que da o nome."""
+    frase, nome = citacao(), " ".join(cfg["nome_da_live"].split())[:MAXIMO]
+    if nome:
+        cfg["restream"]["descricao_base"] += "\n\n" + frase
+    return nome or frase

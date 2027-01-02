@@ -49,9 +49,18 @@ assert escolha.jogador_a_seguir(PT, P)["nome"] == "Greed"
 assert escolha.jogador_a_seguir(STREAM, P)["nome"] == "A"
 
 hoje = datetime.date(2026, 12, 27)
-nomes = [nome_live.nome(hoje + datetime.timedelta(i)) for i in range(len(nome_live.CITACOES))]
+nomes = [nome_live.citacao(hoje + datetime.timedelta(i)) for i in range(len(nome_live.CITACOES))]
 assert len(set(n.split("”")[0] for n in nomes)) == len(nomes) and max(map(len, nomes)) <= 100
 assert nomes[0].endswith("Sun Tzu | 27/12/2026")
+cfg = autostream.json.loads((RAIZ / "config.exemplo.json").read_text(encoding="utf-8"))
+assert nome_live.preparar(cfg) == cfg["nome_da_live"] == "Age of Empires 2 LIVE ALL DAY | Non-Stop 1v1 Matches with Wolobob"
+base = cfg["restream"]["descricao_base"]
+assert base == "#mozofempires #ageofempires2\n\n" + nome_live.citacao(), base
+assert autostream.restream.descricao(base, [(0, "A vs B", "Arena")], 5000).startswith(base + "\n\n" + autostream.restream.CABECALHO)
+cfg = {"nome_da_live": "", "restream": {"descricao_base": "#x"}}
+assert nome_live.preparar(cfg) == nome_live.citacao() and cfg["restream"]["descricao_base"] == "#x"
+cfg = {"nome_da_live": "a" * 130, "restream": {"descricao_base": "#x"}}
+assert len(nome_live.preparar(cfg)) == 100
 
 
 def desenhar(nome):

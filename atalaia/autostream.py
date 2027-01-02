@@ -1065,6 +1065,7 @@ def main():
         CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
         print("Gravado.")
         return
+    titulo = nome_live.preparar(cfg)
     if modo == "terminar":
         return terminar_por_fora(cfg, janelas, fontes)
     if modo == "terminar-no-fim":
@@ -1088,8 +1089,8 @@ def main():
                     print(" - " + " vs ".join(f"{p['nome']} {p['elo']}" for p in j["jogadores"]) + (" (ainda nao abriu)" if j["espera"] else ""))
             jogos = recs.jogos() or []
             servem = escolha.ordenar(jogos, cfg["paises_prioritarios"])
-            for titulo, grupo in (("Servem, por ordem:", servem), ("Excluidos:", [j for j in jogos if j not in servem])):
-                print(titulo)
+            for nota, grupo in (("Servem, por ordem:", servem), ("Excluidos:", [j for j in jogos if j not in servem])):
+                print(nota)
                 for j in grupo:
                     print(" - " + " vs ".join(f"{p['nome']} [{p['pais'] or '-'}] {p['elo']}{' EM STREAM' if p['stream'] else ''}"
                                               for p in j["jogadores"])
@@ -1112,7 +1113,6 @@ def main():
         em_directo = obs.em_directo()
         painel = restream.Painel(cfg["restream"], janelas, time.sleep, log,
                                  lambda: registo.guardar_falha(janelas.fotografar(janelas.OBS), "_obs"))
-        titulo = nome_live.nome()
         if modo == "ensaio":
             cfg["limites"]["jogos_maximos"] = cfg["limites"]["jogos_no_ensaio"]
             log(f"O ensaio para sozinho ao fim de {cfg['limites']['jogos_no_ensaio']} jogos.")

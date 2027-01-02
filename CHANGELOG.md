@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.25 (02/01/2027)
+
+- As lives passam a ter um título fixo, em inglês e com o nome do jogo no início, para serem mais fáceis de encontrar. Muda-se em `nome_da_live`, no `config.json`. A citação de Sun Tzu e a data passam para a descrição.
+
 ## 1.24 (30/12/2026)
 
 - `terminar-no-fim.bat` e **Ctrl+Alt+F**: a live fecha só depois de acabar o jogo em curso e de passarem as estatísticas, sem escolher outro. Sem nenhum jogo em curso, fecha logo. `terminar.bat` e Ctrl+Alt+T continuam a fechar de imediato.

@@ -10,7 +10,7 @@ from PIL import Image
 
 import minimapa
 
-VERSAO = "1.24"
+VERSAO = "1.25"
 RAIZ = Path(__file__).resolve().parent.parent
 CONFIG = RAIZ / "config.json"
 PARAR = RAIZ / "parar.txt"  # criar este ficheiro faz o mesmo que Ctrl+C

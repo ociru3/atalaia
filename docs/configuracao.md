@@ -59,6 +59,7 @@ As opções ficam em `config.json`, na pasta principal. As posições são frac�
 | `limites.sem_jogos` | Leituras seguidas sem partidas antes de fechar a live |
 | `limites.erros`, `nao_abriu` | Falhas seguidas antes de fechar a live |
 | `limites.segundos_por_prioritario` | Quanto esperar por um jogo do clã, de um país prioritário ou sem stream que ainda não abriu a espectadores; 0 desliga |
+| `nome_da_live` | Título das lives, até 100 letras. A citação de Sun Tzu do dia vai na descrição; com `""`, volta a ser ela o título |
 | `restream` | Posição dos campos do painel, texto base e tamanho máximo da descrição |
 
 ## Favoritos
